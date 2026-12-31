@@ -151,7 +151,7 @@ function partyDom() {
 function partyEnd(P) {
   const M = Net.M, me = yMe(), key = i => P.win.includes(i) ? 1e6 : P.g === 3 ? P.x[i] : P.pt[i], L = M.pl.map((_, i) => i).sort((a, b) => key(b) - key(a)); $('yEnd').hidden = false; const won = P.win.includes(me); let no = 0;
   $('yList').replaceChildren(...L.map((i, k) => { if (!k || key(i) !== key(L[k - 1])) no = k + 1; const d = tag('div', null, 'bl' + (P.win.includes(i) ? ' win' : '')), n = document.createElement('canvas'), t = tag('div'); t.append(tag('span', yName(i))); if (P.g === 2) t.append(tag('small', [0, 1, 2].map(w => `${WNAME[w]}${yCnt(P.z[i], w)}`).join(' '))); d.append(tag('i', String(no)), n, t, tag('b', P.g === 3 ? `+${P.z[i]}` : `${P.pt[i]}分`)); requestAnimationFrame(() => icon(n, (q, w, H) => { q.translate(w / 2, H * .62); q.scale(H / 110, H / 110); drawHead(q, info(M.pl[i]).ch, P.win.includes(i) ? 'happy' : 'ok'); })); return d; }));
-  setText('yWin', P.win.length > 1 ? won ? '并列第一！' : '有人并列第一' : won ? '你赢了！' : P.win.length ? `${yName(P.win[0])}赢了！` : '比赛结束'); Sfx.play(won || me < 0 ? 'win' : 'ko'); if (me >= 0) brag(Me.record({ games: 1, wins: won ? 1 : 0 }, [0, 0, won ? 1 : 0])); spark(VW / 2, VH * .3, 50, '#ffe04a');
+  setText('yWin', P.win.length > 1 ? won ? '并列第一！' : '有人并列第一' : won ? '你赢了！' : P.win.length ? `${yName(P.win[0])}赢了！` : '比赛结束'); Sfx.play(won || me < 0 ? 'win' : 'ko'); if (me >= 0) brag(Me.record({ games: 1, wins: won ? 1 : 0 }, [0, 0, won ? 1 : 0], { md: M.md })); spark(VW / 2, VH * .3, 50, '#ffe04a');
 }
 /* ---------- 按钮 ---------- */
 $('yGo').onclick = () => yDo(yBid); $('ySay').onclick = () => $('ySays').hidden = !$('ySays').hidden;

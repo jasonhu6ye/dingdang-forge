@@ -46,27 +46,29 @@ async function askPlay(name) {   // 已经在房间里就直接邀请；在主�
   if (await Pals.act('invite', name, code)) { $('frd').hidden = true; toast(`已邀请${name}`); }
 }
 const lvOf = p => 1 + Math.floor(Math.sqrt((p.hits + p.games * 10 + p.wins * 30 + p.quests * 40 + p.tower * 20 + p.orders * 5 + p.shop * 15) / 40));
-const RANKS = [['等级', p => lvOf(p), v => v + '级'], ['最高强化', p => p.best, v => '+' + v], ['开店天数', p => p.shop, v => v + '天'], ['百炼塔', p => p.tower, v => v + '层']];
+const RANKS = [['等级', p => lvOf(p), v => v + '级'], ['最高强化', p => p.best, v => '+' + v], ['开店天数', p => p.shop, v => v + '天'], ['百炼塔', p => p.tower, v => v + '层'], ['胜场', p => p.wins, v => v + '局'], ['获赞', p => p.likes, v => v + '个']];
 function palsUI() {
-  if ($('frd').hidden) return; const d = Pals.d, box = $('frList'), top = box.scrollTop; [...$('frTabs').children].forEach((b, i) => { b.className = i === Pals.tab ? 'on' : ''; }); $('frAdd').hidden = Pals.tab === 1; $('frSort').replaceChildren(...(Pals.tab ? RANKS.map((x, i) => btn(x[0], i === Pals.sort ? 'on' : '', () => { Pals.sort = i; palsUI(); })) : []));
+  if ($('frd').hidden) return; const d = Pals.d, box = $('frList'), top = box.scrollTop; [...$('frTabs').children].forEach((b, i) => { b.className = i === Pals.tab ? 'on' : ''; }); $('frAdd').hidden = Pals.tab > 0; $('frSort').replaceChildren(...(Pals.tab === 1 ? RANKS.map((x, i) => btn(x[0], i === Pals.sort ? 'on' : '', () => { Pals.sort = i; palsUI(); })) : []));
   if (!d?.list) return box.replaceChildren(tag('p', '正在读取…')); const draw = [], face = (name, f) => { const k = document.createElement('canvas'); draw.push(() => drawFace(k, f, name)); return k; };
   const pals = d.list.map(f => ({ ...f, name: String(f.name).slice(0, 12), p: Profile.tidy(f.p || {}), g: Gallery.tidy(f.g || {}) })), out = [];
-  if (Pals.tab) {
+  if (Pals.tab === 2) {
+    for (const m of mates$()) { const e = tag('div', null, 'fr'), f = pals.find(x => x.name === m.n), n = line(m.n, 12), t = tag('div', n), bt = tag('div', null, 'bt'), sent = d.sent?.includes(m.n); t.append(tag('small', `一起玩过${num(m.c)}局`)); const b = f ? btn('看主页', '', () => palHome(m.n)) : btn(sent ? '已申请' : '加好友', 'y', () => Pals.act('add', m.n)); b.disabled = !f && sent; bt.append(b); e.append(face(n, Pals.faces.get(m.n)?.face), t, bt); out.push(e); }
+    if (!out.length) out.push(tag('p', '和登录过的玩家一起打完一局，就会出现在这里，方便加好友。'));
+  } else if (Pals.tab) {
     const R = RANKS[Pals.sort], all = [...pals, { name: Cloud.name, p: Profile.v, me: 1 }].sort((a, b) => R[1](b.p) - R[1](a.p));
-    all.forEach((f, i) => { const e = tag('div', null, 'fr' + (f.me ? ' me' : '')), t = tag('div', `${1 + all.findIndex(x => R[1](x.p) === R[1](f.p))}. ${f.name}`); e.append(face(f.name, f.me ? Cloud.get('face') : Pals.faces.get(f.name)?.face), t, tag('b', R[2](R[1](f.p)))); out.push(e); }); if (!pals.length) out.push(tag('p', '加了好友就能一起排名。'));
+    all.forEach((f, i) => { const e = btn(null, 'fr' + (f.me ? ' me' : ''), () => f.me ? myHome() : palHome(f.name)), t = tag('div', `${1 + all.findIndex(x => R[1](x.p) === R[1](f.p))}. ${f.name}`); e.append(face(f.name, f.me ? Cloud.get('face') : Pals.faces.get(f.name)?.face), t, tag('b', R[2](R[1](f.p)))); out.push(e); }); if (!pals.length) out.push(tag('p', '加了好友就能一起排名。'));
   } else {
     for (const n of d.asks || []) { const e = tag('div', null, 'fr me'), bt = tag('div', null, 'bt'), t = tag('div', n); t.append(tag('small', '想加你为好友')); bt.append(btn('同意', 'y', () => Pals.act('yes', n)), btn('拒绝', '', () => Pals.act('del', n))); e.append(face(n), t, bt); out.push(e); }
     for (const f of pals.sort((a, b) => b.on - a.on || b.bond - a.bond)) {
-      const e = tag('div', null, 'fr' + (f.on ? '' : ' off')), nm = btn(null, 'nm', () => { Pals.open = Pals.open === f.name ? '' : f.name; palsUI(); }), bt = tag('div', null, 'bt'), room = /^\d{4}$/.test(f.room) ? f.room : '', here = room && room === Pals.room();
-      const st = tag('small', f.on ? here ? '和你在一起' : room ? `在房间${room}` : '在线' : f.ago == null ? '还没上线过' : f.ago < 60 ? `${Math.max(1, f.ago)}分钟前` : f.ago < 1440 ? `${Math.floor(f.ago / 60)}小时前` : `${Math.floor(f.ago / 1440)}天前`); if (f.on) st.prepend(tag('span', null, 'dot')); nm.append(tag('span', f.name), st); nm.setAttribute('aria-expanded', Pals.open === f.name);
+      const e = tag('div', null, 'fr' + (f.on ? '' : ' off')), nm = btn(null, 'nm', () => palHome(f.name)), bt = tag('div', null, 'bt'), room = /^\d{4}$/.test(f.room) ? f.room : '', here = room && room === Pals.room();
+      const st = tag('small', f.on ? here ? '和你在一起' : room ? `在房间${room}` : '在线' : f.ago == null ? '还没上线过' : f.ago < 60 ? `${Math.max(1, f.ago)}分钟前` : f.ago < 1440 ? `${Math.floor(f.ago / 60)}小时前` : `${Math.floor(f.ago / 1440)}天前`); if (f.on) st.prepend(tag('span', null, 'dot')); nm.append(tag('span', f.name), st); nm.setAttribute('aria-label', `看${f.name}的主页`); if (f.p.sig) nm.append(tag('small', f.p.sig, 'sg'));
       if (f.on && !here) bt.append(room && !Pals.room() ? btn('加入', 't', () => goRoom(room)) : btn(Pals.room() ? '邀请' : '一起玩', 't', () => askPlay(f.name))); const g = btn(f.gave ? '已送' : '送礼', 'y', () => Pals.act('gift', f.name)); g.disabled = !!f.gave; bt.append(g); e.append(face(f.name, Pals.faces.get(f.name)?.face), nm, bt);
-      if (Pals.open === f.name) { const m = tag('div', null, 'more'), T = TITLES.find(t => lvOf(f.p) >= t[0])[1]; m.append(tag('p', `${lvOf(f.p)}级${T}，最高+${f.p.best}，赢${f.p.wins}局，开店${f.p.shop}天，百炼塔${f.p.tower}层，友情${f.bond}`)); for (let i = 0; i < 3; i++) { const k = document.createElement('canvas'), x = f.g.items[i]; if (x) { k.setAttribute('role', 'img'); k.setAttribute('aria-label', `${WNAME[x.t]}+${x.lv}`); } draw.push(() => icon(k, (q, w, h) => { if (x) { q.save(); weaponIcon(q, w, h, x.t, x.lv); q.restore(); text(q, '+' + x.lv, w - 18, h - 11, 16, '#fff'); } })); m.append(k); } m.append(btn(Pals.sure === f.name ? '确定删除' : '删除', '', () => { if (Pals.sure !== f.name) { Pals.sure = f.name; return palsUI(); } Pals.sure = ''; Pals.act('del', f.name); })); e.append(m); }
       out.push(e);
     }
     for (const n of d.sent || []) { const e = tag('div', null, 'fr off'), t = tag('div', n), bt = tag('div', null, 'bt'); t.append(tag('small', '等对方同意')); bt.append(btn('撤回', '', () => Pals.act('del', n))); e.append(face(n), t, bt); out.push(e); }
     if (!out.length) out.push(tag('p', '还没有好友。让朋友注册账号，把他的玩家ID填在上面。你的ID是：' + Cloud.name));
   }
-  box.replaceChildren(...out); box.scrollTop = top; requestAnimationFrame(() => draw.forEach(f => f()));
+  box.replaceChildren(...out); box.scrollTop = top; requestAnimationFrame(() => draw.forEach(f => f())); if (SO.view?.pal) homeUI();
 }
 // 房间里直接列出在线好友，点名字就邀请
 const invited = new Map();
