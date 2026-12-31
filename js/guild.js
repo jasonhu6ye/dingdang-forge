@@ -9,7 +9,7 @@ async function noteDo(name, act, body = '') {
   try { const r = await svcErr('note', { p_name: name, p_act: act, p_body: body }); if (NT.name === name) { if (r.err) NT.msg = NOTE_ERR[r.err] || '没成功，稍后再试'; else { ok = true; NT.msg = ''; NT.d = r; if (name === Cloud.name && Pals.d) Pals.d.nw = 0; } } } catch (e) { NT.msg = '连不上服务器，稍后再试'; }
   NT.busy = false; homeUI(); homeDot(); return ok;
 }
-const homeDot = () => { const n = num(Pals.d?.nw); $('homeN').hidden = !n; setText('homeN', String(Math.min(99, n))); };
+const homeDot = () => { const n = num(Pals.d?.nw); $('homeN').hidden = $('meN').hidden = !n; setText('homeN', String(Math.min(99, n))); };
 function noteTab(d, out) {
   const name = d.me ? Cloud.name : d.name, N = NT.name === name ? NT.d : null; if (NT.name !== name) noteDo(name, 'list'); if (NT.msg) out.push(tag('p', NT.msg, 'sig')); if (!N) { if (!NT.msg) out.push(tag('p', '正在读取留言…', 'sig')); return; }
   const top = tag('div', null, 'flw'); top.append(tag('b', `收到${num(N.fl)}朵花`)); if (!d.me) { const b = btn(N.today ? '今天送过了' : '送一朵花', 'y', async () => { if (await noteDo(name, 'flower')) { Sfx.play('good'); toast(`送了${name}一朵花`); } }); b.disabled = !!N.today; top.append(b); } out.push(top);

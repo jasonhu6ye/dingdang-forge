@@ -50,7 +50,7 @@ let acctBusy = false, acctSure = '', delAsk = false;
 function acctUI() {
   const on = !!Cloud.token; $('acBtn').hidden = !Cloud.cfg; if (!Cloud.cfg) return;
   if (gated()) $('acct').hidden = false; $('acX').hidden = gated(); if (on) $('acSkip').hidden = true;
-  $('frBtn').hidden = !on; $('acFace').hidden = !on; if (on) typeof meUI === 'function' && meUI(); setText('acBtnT', on ? Cloud.name : '登录存进度'); setText('acT', on ? Cloud.name : gated() ? '先登录或注册' : '登录账号'); $('acIn').hidden = on; $('acOut').hidden = !on; $('acName').hidden = on;
+  const sw = $('gdBtn').hidden === on; $('frBtn').hidden = $('gdBtn').hidden = !on; if (sw && typeof menuUI === 'function') menuUI(); $('acFace').hidden = !on; if (on) typeof meUI === 'function' && meUI(); setText('acBtnT', on ? Cloud.name : '登录存进度'); setText('acT', on ? Cloud.name : gated() ? '先登录或注册' : '登录账号'); $('acIn').hidden = on; $('acOut').hidden = !on; $('acName').hidden = on;
   setText('acState', on ? Cloud.state : ''); $('acDelBox').hidden = !delAsk; for (const b of $('acct').querySelectorAll('button:not(#acX)')) b.disabled = acctBusy;
 }
 const acctMsg = s => setText('acMsg', s);

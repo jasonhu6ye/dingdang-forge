@@ -1,10 +1,21 @@
 // 日历相关的规则：签到、周任务、赛季段位、节日、锦标赛。只算数，不碰界面。
 const dayNo = (d = new Date()) => { const x = new Date(d); return Math.floor(Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5); };
-const weekNo = d => Math.floor((dayNo(d) + 3) / 7), seaNo = (d = new Date()) => d.getFullYear() * 12 + d.getMonth();
+const weekNo = d => Math.floor((dayNo(d) + 3) / 7), S1 = 2026 * 12 + 11;
+// 赛季：每季180天，S1 从2026年12月31日开始
+const SEA_DAYS = 180, SEA_AT = Date.UTC(2026, 11, 31) / 864e5, seaNo = (d = new Date()) => S1 + Math.max(0, Math.floor((dayNo(d) - SEA_AT) / SEA_DAYS)), seaOf = n => Math.max(1, n - S1 + 1), seaLeft = () => SEA_DAYS - (Math.max(0, dayNo() - SEA_AT)) % SEA_DAYS;
 const SIGN = [20, 30, 40, 50, 60, 80, 150];   // 连签第1到7天给的装扮币，之后循环
 const WEEK = [['敲满200锤', 200], ['打完10局', 10], ['赢下4局', 4], ['敲出一件+10', 1], ['开店交15单', 15], ['签到5天', 5]], WEEK_PAY = 40, WEEK_ALL = 120;
-const TIERS = [['青铜', 0, '#c98a5a'], ['白银', 100, '#c9d4e2'], ['黄金', 250, '#ffcf3f'], ['铂金', 450, '#7fe3d4'], ['钻石', 700, '#7fb8ff'], ['大师', 1000, '#c08bff'], ['王者', 1400, '#ff6b5a']];
+const TIERS = [['青铜', 0, '#c98a5a'], ['白银', 100, '#c9d4e2'], ['黄金', 250, '#ffcf3f'], ['铂金', 450, '#7fe3d4'], ['钻石', 700, '#7fb8ff'], ['大师', 1000, '#c08bff'], ['王者', 1400, '#ff6b5a'], ['传说', 2000, '#ff7ad9']];
 const tierAt = p => TIERS.reduce((a, t, i) => p >= t[1] ? i : a, 0);
+// 前六个大段各分 III、II、I 三小段，每小段三颗星；王者和传说只数星，每25分一颗
+function segOf(rp) {
+  const t = tierAt(rp), lo = TIERS[t][1], x = rp - lo; if (t >= 6) return { t, n: TIERS[t][0], st: Math.floor(x / 25), top: 1, bar: x % 25 / 25, need: 25 - x % 25 };
+  const w = TIERS[t + 1][1] - lo, k = Math.min(8, Math.floor(x * 9 / w)), nx = lo + Math.ceil((k + 1) * w / 9); return { t, n: TIERS[t][0] + ['III', 'II', 'I'][Math.floor(k / 3)], st: k % 3, bar: (x * 9 / w) % 1, need: nx - rp };
+}
+const rpNow = p => !p.sea || p.sea === seaNo() ? p.rp : Math.floor(p.rp / 2);
+const RANK_N = 4, RANK_WAIT = 12, RANK_QUIT = 15;   // 几个人一局、等几秒、中途离开扣几分
+const rankPool = (d = dayNo()) => { const a = [0, 1, 2, 3, 5], b = [7, 8, 9, 10, 11]; return [a[d % 5], a[(d + 1 + Math.floor(d / 5) % 4) % 5], b[d * 3 % 5]]; };   // 每天三种，每局抽一种
+const streakPay = n => n > 1 ? Math.min(10, (n - 1) * 3) : 0;
 // 段位分：第一名加、最后一名扣，对手里真人越多分越多；不会掉出已经到过的段位；只打电脑最多到黄金满分
 function rankGain(pts, rk, n, bots) {
   const f = n > 1 ? 1 - 2 * (Math.min(rk, n) - 1) / (n - 1) : 0, real = n - 1 - bots, w = real > 0 ? .7 + .3 * real / (n - 1) : .4, d = Math.round((f > 0 ? 10 + 20 * f : 18 * f) * w), floor = TIERS[tierAt(pts)][1];

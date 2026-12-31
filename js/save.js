@@ -36,18 +36,20 @@ const Gallery = new Store('gallery', o => {
 const Profile = new Store('profile', o => ({
   hits: num(o.hits), broke: num(o.broke), games: num(o.games), wins: num(o.wins), best: num(o.best, 20), quests: num(o.quests), tower: num(o.tower, 20), shop: num(o.shop, 999), orders: num(o.orders), big: num(o.big), thief: num(o.thief), giftIn: num(o.giftIn), giftUse: num(o.giftUse), gave: num(o.gave), pals: num(o.pals, 999), beat: num(o.beat), likes: num(o.likes),
   md: Array.from({ length: 14 }, (_, i) => [num(o.md?.[i]?.[0]), num(o.md?.[i]?.[1])]), log: (Array.isArray(o.log) ? o.log : []).slice(0, LOGN).map(x => [num(x?.[0], 13), num(x?.[1], 1), num(x?.[2], 1e15), (Array.isArray(x?.[3]) ? x[3] : []).slice(0, 6).map(y => [String(y?.[0] ?? '').replace(/[\p{C}<>]/gu, '').slice(0, 12), clamp(Math.floor(Number(y?.[1]) || 0), -1, 99999), num(y?.[2], 9), num(y?.[3], 1)])]).filter(x => x[2]),   // 各模式的局数和胜场；最近的对局 [模式, 赢没赢, 时间, [[名字, 成绩, 名次, 是不是自己]]]
+  nk: String(o.nk ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 8), nkAt: num(o.nkAt, 1e15),   // 昵称，和登录用的玩家ID分开
   sig: String(o.sig ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 20), wear: num(o.wear, 40), ch: num(o.ch, 6), bg: num(o.bg, 12), lk: tidyLook(o.lk), pic: okPic(o.pic), own: DRESS.map((x, i) => num(o.own?.[i], 65535)), sigAt: num(o.sigAt, 1e15),
   dex: [0, 1, 2, 3, 4, 5].map(i => num(o.dex?.[i], 63)), day: /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '', dq: [0, 1, 2].map(i => num(o.dq?.[i], 9999)),
   bonus: num(o.bonus), cups: num(o.cups), tut: num(o.tut, 1), fs: num(o.fs, 1023), rh: num(o.rh, TIERS.length - 1), sn: num(o.sn, 99999), sd: num(o.sd, 99999), ss: num(o.ss, 99999),   // 送的装扮币、锦标赛冠军、教学、节日奖励、最高段位；累计签到、上次签到、连签
-  wk: num(o.wk, 99999), wq: WEEK.map((_, i) => num(o.wq?.[i], 99999)), sea: num(o.sea, 99999), rp: num(o.rp, 99999), rt: num(o.rt, 1e15), fk: num(o.fk, 99999), fq: num(o.fq, 99),   // 周任务；赛季、段位分；这次节日打了几局
+  wk: num(o.wk, 99999), wq: WEEK.map((_, i) => num(o.wq?.[i], 99999)), sea: num(o.sea, 99999), rp: num(o.rp, 99999), rt: num(o.rt, 1e15), rb: Math.max(num(o.rb, 99999), num(o.rp, 99999), TIERS[num(o.rh, TIERS.length - 1)][1]), rbs: Math.max(1, num(o.rbs, 9999)), rg: num(o.rg), rw: num(o.rw), rs: num(o.rs, 9999),   // 历史最高分和它的赛季；本赛季排位局数、第一名次数、连胜
+  fk: num(o.fk, 99999), fq: num(o.fq, 99),   // 周任务；赛季、段位分；这次节日打了几局
   gn: String(o.gn ?? '').replace(/[\p{C}<>]/gu, '').slice(0, 8), gl: num(o.gl, 99), gt: num(o.gt, 1e15)   // 公会名、到过的公会等级
 }), (a, b) => {
   const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests', 'tower', 'shop', 'orders', 'big', 'thief', 'giftIn', 'giftUse', 'gave', 'pals', 'beat', 'likes', 'bonus', 'cups', 'tut', 'rh', 'sn', 'gl']) r[k] = Math.max(a[k], b[k]);
   r.md = a.md.map((v, i) => [Math.max(v[0], b.md[i][0]), Math.max(v[1], b.md[i][1])]); r.log = [...new Map([...a.log, ...b.log].map(x => [x[2], x])).values()].sort((x, y) => y[2] - x[2]).slice(0, LOGN);
-  const z = b.sigAt >= a.sigAt ? b : a; r.sig = z.sig; r.wear = z.wear; r.ch = z.ch; r.bg = z.bg; r.lk = z.lk; r.pic = z.pic; r.own = a.own.map((v, i) => v | b.own[i]); r.sigAt = z.sigAt; r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
+  const z = b.sigAt >= a.sigAt ? b : a; r.sig = z.sig; r.wear = z.wear; r.ch = z.ch; r.bg = z.bg; r.lk = z.lk; r.pic = z.pic; r.own = a.own.map((v, i) => v | b.own[i]); r.sigAt = z.sigAt; const nn = b.nkAt >= a.nkAt ? b : a; r.nk = nn.nk; r.nkAt = nn.nkAt; r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
   r.dq = a.day === b.day ? a.dq.map((v, i) => Math.max(v, b.dq[i])) : (a.day > b.day ? a : b).dq;
   r.fs = a.fs | b.fs; r.sd = Math.max(a.sd, b.sd); r.ss = a.sd === b.sd ? Math.max(a.ss, b.ss) : (a.sd > b.sd ? a : b).ss; r.wk = Math.max(a.wk, b.wk); r.wq = a.wk === b.wk ? a.wq.map((v, i) => Math.max(v, b.wq[i])) : (a.wk > b.wk ? a : b).wq;
-  const q = b.rt >= a.rt ? b : a; r.sea = q.sea; r.rp = q.rp; r.rt = q.rt; r.fk = Math.max(a.fk, b.fk); r.fq = a.fk === b.fk ? Math.max(a.fq, b.fq) : (a.fk > b.fk ? a : b).fq; const g = b.gt >= a.gt ? b : a; r.gn = g.gn; r.gt = g.gt; return r;
+  const q = b.rt >= a.rt ? b : a; r.sea = q.sea; r.rp = q.rp; r.rt = q.rt; r.rg = q.rg; r.rw = q.rw; r.rs = q.rs; const hi = b.rb > a.rb ? b : a; r.rb = hi.rb; r.rbs = hi.rbs; r.fk = Math.max(a.fk, b.fk); r.fq = a.fk === b.fk ? Math.max(a.fq, b.fq) : (a.fk > b.fk ? a : b).fq; const g = b.gt >= a.gt ? b : a; r.gn = g.gn; r.gt = g.gt; return r;
 });
 // 店铺进度：最后一次打烊时的店，时间新的为准；关门后存空的
 const Shop = new Store('shop', o => ({ at: num(o.at, 1e15), s: typeof o.s === 'string' && o.s.length < 9000 ? o.s : o.day > 1 ? JSON.stringify(o) : '' }), (a, b) => b.at > a.at || (b.at === a.at && b.s > a.s) ? b : a);
@@ -73,7 +75,7 @@ function weekGo(p, n, add) {   // 周任务进度，完成就发币
 function planGo(p, n, add, o) { guildHit(add.hits);   // 打完一局或敲完一锤，推进周任务、段位、节日
   const news = weekGo(p, n, [add.hits || 0, add.games || 0, add.wins || 0, o.lv >= 10 && p.day ? 1 : 0, add.orders || 0, 0]), R = o.r, me = R?.find(x => x[3]);
   if (me && R.length > 1) {
-    const a = tierAt(n.rp), v = rankGain(n.rp, me[2], R.length, o.bots || 0), b = tierAt(v), d = v - n.rp; n.rp = v; n.rt = Date.now(); n.sea = n.sea || seaNo(); n.rh = Math.max(n.rh, b); news.unshift(b > a ? `升段了！现在是${TIERS[b][0]}` : `段位分${d < 0 ? '' : '+'}${d}，${TIERS[b][0]}${v}分`);
+    if (Net.M?.rk) rankDone(p, n, me[2], R.length, o.bots || 0);
     if (o.md === 13) { const f = festNow(); if (f) { n.fq = (p.fk === f.key ? p.fq : 0) + 1; n.fk = f.key; if (n.fq === FEST_NEED) { n.fs |= 1 << f.i; n.bonus += 100; news.push(`节日奖励：${FESTS[f.i][3]}，+100币`); } } }
   } return news;
 }
@@ -96,7 +98,7 @@ const Me = {
   // 签到：返回给了多少币，今天签过就返回0
   sign() { const p = Profile.v, d = dayNo(); if (p.sd >= d) return 0; const ss = p.sd === d - 1 ? p.ss + 1 : 1, pay = SIGN[(ss - 1) % 7], n = { ...p, sd: d, ss, sn: p.sn + 1, bonus: p.bonus + pay }; const news = weekGo(p, n, [0, 0, 0, 0, 0, 1]); Profile.set(n); brag(news); return pay; },
   // 换赛季：按上赛季段位发币，分数留一半
-  season() { const p = Profile.v, now = seaNo(); if (p.sea === now) return ''; const t = tierAt(p.rp), pay = p.sea && p.rp ? 30 + t * 50 : 0; Profile.set({ ...p, sea: now, rp: p.sea ? Math.floor(p.rp / 2) : p.rp, rt: Date.now(), bonus: p.bonus + pay }); return pay ? `新赛季开始，上赛季${TIERS[t][0]}，奖励${pay}装扮币` : ''; },
+  season() { const p = Profile.v, now = seaNo(); if (p.sea === now) return ''; const t = tierAt(p.rp), pay = p.sea && p.rp ? 100 + t * 150 : 0; Profile.set({ ...p, sea: now, rp: p.sea ? Math.floor(p.rp / 2) : p.rp, rt: Date.now(), rg: 0, rw: 0, rs: 0, bonus: p.bonus + pay }); return pay ? `S${seaOf(now)}赛季开始，上赛季${TIERS[t][0]}，奖励${pay}装扮币` : ''; },
   async init() {
     let w = 0, g = 0; try { w = localStorage.getItem('dd_wins'); g = localStorage.getItem('dd_games'); } catch (e) {}
     Gallery.local(); Profile.local(); Shop.local(); Profile.put({ wins: w, games: g });

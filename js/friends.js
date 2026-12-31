@@ -47,9 +47,9 @@ async function askPlay(name) {   // 已经在房间里就直接邀请；在主�
   if (await Pals.act('invite', name, code)) { $('frd').hidden = true; toast(`已邀请${name}`); }
 }
 const lvOf = p => 1 + Math.floor(Math.sqrt((p.hits + p.games * 10 + p.wins * 30 + p.quests * 40 + p.tower * 20 + p.orders * 5 + p.shop * 15) / 40));
-const RANKS = [['段位', p => p.sea === seaNo() ? p.rp : 0, v => `${TIERS[tierAt(v)][0]}${v}`], ['等级', p => lvOf(p), v => v + '级'], ['最高强化', p => p.best, v => '+' + v], ['开店天数', p => p.shop, v => v + '天'], ['百炼塔', p => p.tower, v => v + '层'], ['胜场', p => p.wins, v => v + '局'], ['获赞', p => p.likes, v => v + '个']];
+const RANKS = [['段位', p => rpNow(p), v => `${segOf(v).n} ${v}分`], ['等级', p => lvOf(p), v => v + '级'], ['最高强化', p => p.best, v => '+' + v], ['开店天数', p => p.shop, v => v + '天'], ['百炼塔', p => p.tower, v => v + '层'], ['胜场', p => p.wins, v => v + '局'], ['获赞', p => p.likes, v => v + '个']];
 function palsUI() {
-  if ($('frd').hidden) return; const d = Pals.d, box = $('frList'), top = box.scrollTop; [...$('frTabs').children].forEach((b, i) => { b.className = i === Pals.tab ? 'on' : ''; }); $('frAdd').hidden = Pals.tab > 0; $('frSort').replaceChildren(...(Pals.tab === 1 ? RANKS.map((x, i) => btn(x[0], i === Pals.sort ? 'on' : '', () => { Pals.sort = i; palsUI(); })) : []));
+  if ($('frd').hidden) return; const d = Pals.d, box = $('frList'), top = box.scrollTop; const gd = Pals.tab === 3; setText('frT', gd ? '公会' : '好友'); $('frTabs').hidden = gd; [...$('frTabs').children].forEach((b, i) => { if (i === 3) b.hidden = true; b.className = i === Pals.tab ? 'on' : ''; }); $('frAdd').hidden = Pals.tab > 0; $('frSort').replaceChildren(...(Pals.tab === 1 ? RANKS.map((x, i) => btn(x[0], i === Pals.sort ? 'on' : '', () => { Pals.sort = i; palsUI(); })) : []));
   if (Pals.tab === 3) return guildUI(box);
   if (!d?.list) return box.replaceChildren(tag('p', '正在读取…')); const draw = [], face = (name, f, ring) => { const k = document.createElement('canvas'); draw.push(() => drawFace(k, f, name, ring)); return k; };
   const pals = d.list.map(f => ({ ...f, name: String(f.name).slice(0, 12), p: Profile.tidy(f.p || {}), g: Gallery.tidy(f.g || {}) })), out = [];
@@ -63,7 +63,7 @@ function palsUI() {
     for (const n of d.asks || []) { const e = tag('div', null, 'fr me'), bt = tag('div', null, 'bt'), t = tag('div', n); t.append(tag('small', '想加你为好友')); bt.append(btn('同意', 'y', () => Pals.act('yes', n)), btn('拒绝', '', () => Pals.act('del', n))); e.append(face(n), t, bt); out.push(e); }
     for (const f of pals.sort((a, b) => b.on - a.on || b.bond - a.bond)) {
       const e = tag('div', null, 'fr' + (f.on ? '' : ' off')), nm = btn(null, 'nm', () => palHome(f.name)), bt = tag('div', null, 'bt'), room = /^\d{4}$/.test(f.room) ? f.room : '', here = room && room === Pals.room();
-      const st = tag('small', f.on ? here ? '和你在一起' : room ? `在房间${room}` : '在线' : f.ago == null ? '还没上线过' : f.ago < 60 ? `${Math.max(1, f.ago)}分钟前` : f.ago < 1440 ? `${Math.floor(f.ago / 60)}小时前` : `${Math.floor(f.ago / 1440)}天前`); if (f.on) st.prepend(tag('span', null, 'dot')); nm.append(tag('span', f.name), st); nm.setAttribute('aria-label', `看${f.name}的主页`); if (f.p.sig) nm.append(tag('small', f.p.sig, 'sg'));
+      const st = tag('small', f.on ? here ? '和你在一起' : room ? `在房间${room}` : '在线' : f.ago == null ? '还没上线过' : f.ago < 60 ? `${Math.max(1, f.ago)}分钟前` : f.ago < 1440 ? `${Math.floor(f.ago / 60)}小时前` : `${Math.floor(f.ago / 1440)}天前`); if (f.on) st.prepend(tag('span', null, 'dot')); nm.append(tag('span', nkOf(f)), st); nm.setAttribute('aria-label', `看${f.name}的主页`); if (f.p.sig) nm.append(tag('small', f.p.sig, 'sg'));
       if (f.on && !here) bt.append(room && !Pals.room() ? btn('加入', 't', () => goRoom(room)) : btn(Pals.room() ? '邀请' : '一起玩', 't', () => askPlay(f.name))); const g = btn(f.gave ? '已送' : '送礼', 'y', () => Pals.act('gift', f.name)); g.disabled = !!f.gave; bt.append(g); e.append(face(f.name, Pals.faces.get(f.name)?.face, f.p.lk[1]), nm, bt);
       out.push(e);
     }
@@ -79,8 +79,9 @@ function waitPals() {
   const sig = JSON.stringify(on.map(f => [f.name, f.fv, (invited.get(f.name + code) || 0) > Date.now()])); if (box.dataset.s === sig) return; box.dataset.s = sig;
   box.replaceChildren(tag('small', '在线好友，点一下邀请：'), ...on.map(f => { const sent = (invited.get(f.name + code) || 0) > Date.now(), b = btn(null, sent ? 'ok' : '', async () => { if (await Pals.act('invite', f.name, code)) { invited.set(f.name + code, Date.now() + 30000); toast(`已邀请${f.name}`); box.dataset.s = ''; waitPals(); } else toast($('frMsg').textContent); }); const k = document.createElement('canvas'); b.disabled = sent; b.append(k, tag('span', sent ? '已邀请' : String(f.name).slice(0, 12))); requestAnimationFrame(() => drawFace(k, Pals.faces.get(f.name)?.face, f.name)); return b; }));
 }
-const openPals = () => { $('frd').hidden = false; setText('frMsg', ''); Pals.gone = false; palsUI(); Pals.poll(); };
-$('frBtn').onclick = $('frInv').onclick = openPals; $('frX').onclick = () => { $('frd').hidden = true; }; $('ivNo').onclick = () => { $('invite').hidden = true; };
+const nkOf = f => { const k = line(f.p?.nk, 8); return k && k !== f.name ? `${k}（${f.name}）` : f.name; };   // 好友列表：昵称（玩家ID）
+const openPals = () => { if (Pals.tab === 3) Pals.tab = 0; showPals(); }, openGuild = () => { Pals.tab = 3; showPals(); }, showPals = () => { $('frd').hidden = false; setText('frMsg', ''); Pals.gone = false; palsUI(); Pals.poll(); };
+$('gdBtn').onclick = openGuild; $('frBtn').onclick = $('frInv').onclick = openPals; $('frX').onclick = () => { $('frd').hidden = true; }; $('ivNo').onclick = () => { $('invite').hidden = true; };
 [...$('frTabs').children].forEach((b, i) => b.onclick = () => { Pals.tab = i; palsUI(); });
 $('frAdd').onsubmit = async e => { e.preventDefault(); const n = $('frName').value.trim(); if (!n) return setText('frMsg', '先输入好友的玩家ID'); if (await Pals.act('add', n)) $('frName').value = ''; };
 /* ---------- 我的头像和ID ---------- */

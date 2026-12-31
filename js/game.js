@@ -23,7 +23,7 @@ const MODES = [
   { n: '锦标赛', d: '连打三场不同模式，总分最高夺冠', b: 1, s: 120, cup: 1, h: '抽三种不同的模式连着打，每场第一名得10分，后面依次得7、5、3、2、1分。三场打完，总分最高的是冠军，另外拿80装扮币，其他人拿20。平分就并列冠军。' },
   { n: '节日赛', d: '节日和周末才开，三成机会连升2级', b: 8, s: 90, up: 8, crit: .3, spr: 10, bg: 10, fest: 1, h: '节日和周六周日才开。每人8个胚子，90秒，成功率加8%，每次敲中有三成机会直接升2级。节日期间打满3局，送限定装扮和100装扮币。' }
 ];
-const capOf = md => MODES[md]?.coop ? 4 : 6;   // 各模式最多几个人
+const capOf = md => MODES[md]?.coop ? 4 : 6, capM = M => M?.rk ? RANK_N : capOf(M?.md);   // 各模式最多几个人
 // 百炼塔：单人闯关，每层在限定胚子和时间内敲出目标等级；每逢5的倍数是失败必碎的险关
 const FLOORS = 20;
 const floorOf = f => { const dead = f % 5 === 0; return { n: `百炼塔 第${f}层`, b: dead ? 8 : [8, 6, 7][f % 3], s: 75, goal: dead ? 4 + f / 5 : Math.min(11, 4 + Math.floor(f * .36)), up: dead ? 10 : 0, dead: dead ? 1 : 0 }; };
@@ -53,7 +53,7 @@ const cv = $('cv'), c = cv.getContext('2d');
 const load = (k, d) => { try { return localStorage.getItem('dd_' + k) ?? d; } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem('dd_' + k, v); } catch (e) {} };
 const rnd = n => Math.floor(Math.random() * n);
-const clean = s => String(s ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 6);
+const clean = s => String(s ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 8);
 const isBot = id => /^bot\d$/.test(id);
 
 let VW = 0, VH = 0, T = 0, screen = 'menu', busy = false, solo = false;
@@ -68,7 +68,7 @@ const nick = () => clean($('nick').value) || '无名铁匠';
 /* ---------- 界面切换 ---------- */
 function show(s) {
   screen = s; document.body.dataset.s = s; for (const x of ['menu', 'wait', 'forge', 'duel', 'coop', 'bomb', 'party']) $(x).hidden = x !== s;
-  if (s === 'menu') { shelf(); home(); }
+  if (s === 'menu') { shelf(); home(); } else $('roomBox').hidden = $('rank').hidden = true;
   if (s === 'coop') requestAnimationFrame(goodsIcons); if (s === 'bomb') requestAnimationFrame(bombIcons);
   Sfx.setMode(s === 'forge' || s === 'bomb' || s === 'party' ? 'fight' : 'menu');
 }
@@ -81,9 +81,9 @@ function lobbyUI() {
   const on = Net.status === 'on';
   for (const b of ['quick', 'make', 'joinBtn']) $(b).disabled = !on || busy;
   $('solo').disabled = busy;
-  setText('netNote', on ? `已连上联机大厅，现在 ${Math.max(1, new Set(Net.lobby.peers().filter(p => p.kind === 'viewer' && p.presence.on).map(p => p.by || p.peer)).size)} 人在线` : Net.status === 'off' ? '当前连不上联机服务器，可以先单人练习，稍后刷新再试' : '正在连接联机大厅…');
+  setText('netNote', on ? `十个胚子，赌出最强一锤 · ${Math.max(1, new Set(Net.lobby.peers().filter(p => p.kind === 'viewer' && p.presence.on).map(p => p.by || p.peer)).size)}人在线` : Net.status === 'off' ? '当前连不上联机服务器，可以先单人练习，稍后刷新再试' : '正在连接联机大厅…');
   if (screen !== 'menu') return;
-  const rs = on ? Net.openRooms().slice(0, 6) : []; $('rooms').hidden = !rs.length;
+  const rs = on ? Net.openRooms().filter(r => !r.k).slice(0, 6) : []; $('rooms').hidden = $('roomN').hidden = !rs.length; setText('roomN', String(rs.length));
   const sig = JSON.stringify(rs); if (sig === $('rooms').dataset.s) return; $('rooms').dataset.s = sig;
   $('rooms').replaceChildren(...rs.map(r => { const b = document.createElement('button'); b.textContent = `${clean(r.by) || '朋友'}的${MODES[r.m]?.n || '房间'} ${r.n}/${capOf(r.m)}`; b.onclick = () => enter(r.c, false); return b; }));
 }
@@ -115,7 +115,7 @@ Net.onM = m => onM(m);
 /* ---------- 对局：房主推进，其他人跟随 ---------- */
 function people() { return [...Net.players.values()].filter(p => p.ord > 0).sort((a, b) => a.ord - b.ord); }
 function roster(M) {   // 等待室里的四个位置
-  const cap = capOf(M?.md), a = people().slice(0, cap).map(p => p.id); for (let i = 0; i < (MODES[M?.md]?.coop ? 0 : M?.bn || 0) && a.length < cap; i++) a.push('bot' + i); return a;
+  const cap = capM(M), a = people().slice(0, cap).map(p => p.id); for (let i = 0; i < (MODES[M?.md]?.coop ? 0 : M?.bn || 0) && a.length < cap; i++) a.push('bot' + i); return a;
 }
 function info(id) {
   const M = Net.M; const r = M?.res?.find?.(x => x.id === id); 
@@ -277,7 +277,7 @@ setInterval(() => {
       feed();
     }
     push();
-    if (!solo) Net.advertise(Net.host && (M.ph === 'wait' || M.ph === 'coop') && roster(M).length < capOf(M.md) ? { c: Net.code, n: people().length, by: nick(), m: M.md } : null);
+    if (!solo) Net.advertise(Net.host && (M.ph === 'wait' || M.ph === 'coop') && roster(M).length < capM(M) ? { c: Net.code, n: people().length, by: nick(), m: M.md, ...(M.rk ? { k: 1, p: Profile.v.rp } : {}) } : null);
   }
   dom();
 }, 200);
@@ -321,7 +321,7 @@ let duelNews = [], bragQ = [], bragOn = false;
 function brag(a) { bragQ.push(...a); if (!bragOn && bragQ.length) { bragOn = true; (function go() { const s = bragQ.shift(); if (!s) { bragOn = false; return; } toast(s); setTimeout(go, 2300); })(); } }
 const hammer = () => { const i = clamp(+load('hammer', 0) | 0, 0, 4); return Me.level().n >= HAMMERS[i][0] ? i : 0; };
 function home() {   // 档案、任务、成就、图鉴
-  setText('tower', `百炼塔${Math.min(FLOORS, Profile.v.tower + 1)}层`);
+  setText('towerT', `第${Math.min(FLOORS, Profile.v.tower + 1)}层`); typeof menuUI === 'function' && menuUI();
   const p = Profile.v, L = Me.level(), dq = Me.day(), el = (t, s) => { const e = document.createElement(t); if (s != null) e.textContent = s; return e; };
   setText('lvN', String(L.n)); setText('lvT', L.title); setText('lvX', `经验 ${L.now} / ${L.need}`); $('lvB').style.width = L.now / L.need * 100 + '%';
   $('stats').replaceChildren(...[['胜场', p.wins], ['总局数', p.games], ['胜率', p.games ? Math.round(p.wins / p.games * 100) + '%' : '0%'], ['总锤数', p.hits], ['敲碎', p.broke], ['最高', '+' + p.best]].map(([n, v]) => { const d = el('div'), b = el('b', v); d.append(b, n); return d; }));
@@ -337,7 +337,7 @@ function home() {   // 档案、任务、成就、图鉴
   });
 }
 Gallery.onChange = () => { if (screen === 'menu') { shelf(); home(); } };
-Profile.onChange = () => { if (screen === 'menu') home(); };
+Profile.onChange = () => { nickSync(); if (screen === 'menu') home(); };
 function weaponIcon(k, w, h, t, lv, dead) {
   const s = Math.min(w / 100, h / 62); k.translate(w * .5, h * .5); k.rotate(-.5); k.scale(s * .8, s * .8); k.translate(-38, 0); if (dead) k.globalAlpha = .35; drawWeapon(k, t, tierOf(lv));
 }
@@ -358,7 +358,7 @@ function tray() {
 function dom() {
   const M = Net.M; if (!M || screen === 'menu') return;
   if (screen === 'wait') {
-    modeTabs(M); [...$('modes').children].forEach((b, i) => { b.className = i === (M.md | 0) ? 'on' : ''; b.disabled = !Net.host; b.setAttribute('aria-pressed', i === (M.md | 0)); }); setText('mdD', mode().d);
+    rankWait(M); modeTabs(M); [...$('modes').children].forEach((b, i) => { b.className = i === (M.md | 0) ? 'on' : ''; b.disabled = !Net.host; b.setAttribute('aria-pressed', i === (M.md | 0)); }); setText('mdD', mode().d);
     const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; $('frInv').hidden = !window.DD_CLOUD || !Cloud.token; if (!$('frInv').hidden && waitCode !== Net.code) { waitCode = Net.code; Pals.poll(); } waitPals(); const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co || M.cup?.r > 0 && M.cup.r < CUP_N; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : mode().cup ? '开始锦标赛' : M.cup ? '开始这一场' : '开始锻造');
     setText('botN', `电脑对手 ${roster(M).filter(isBot).length} 个`); $('start').disabled = n < 2 && !co; $('bm').disabled = !M.bn; $('bp').disabled = n >= capOf(M.md);
     setText('waitNote', Net.host && co ? (n < 2 ? '一个人也能开，朋友可以随时进来帮忙' : `${n} 位合伙人就位`) : Net.host ? (n < 2 ? '等朋友进来，或者加个电脑对手' : `${n} 人就位，随时可以开锤`) : '等房主开始');
@@ -394,7 +394,7 @@ function sunburst(a, b, x, y) { c.fillStyle = a; c.fillRect(0, 0, VW, VH); rays(
 function ground(y, a, b) { c.fillStyle = b; c.fillRect(0, y, VW, VH - y); c.fillStyle = a; c.beginPath(); c.ellipse(VW / 2, y + 20, Math.max(VW * .62, 300), 46, 0, 0, TAU); c.fill(); c.strokeStyle = INK; c.lineWidth = 5; c.stroke(); }
 function drawMenu() {
   sunburst('#ff8a2b', '#ffa53d', VW / 2, VH * .4);
-  const r = $('prev').parentElement.getBoundingClientRect(), y = r.bottom - 26, s = clamp(r.height / 145, .7, 2);
+  const r = $('prev').parentElement.getBoundingClientRect(); if (!r.height) return; const y = r.bottom - 26, s = clamp(r.height / 160, .62, 2);
   ground(y - 14, '#ffcf73', '#c94a24'); dots(c, 0, y + 20, VW, VH - y, 'rgba(43,26,46,.14)', 14);
   heroX += (hero - heroX) * .18;
   for (const i of [0, 1, 2, 3, 4, 5].sort((a, b) => Math.abs(b - heroX) - Math.abs(a - heroX))) {
@@ -406,10 +406,10 @@ function drawMenu() {
 }
 function mate(id, x, y, s) { const k = lookOf(id)[3]; if (!k) return; c.save(); c.translate(x, y); c.scale(s, s); drawPet(c, k - 1, T); c.restore(); }   // 跟在脚边的宠物
 function drawWait(dt) {
-  sunburst('#1fa99a', '#35bfae', VW / 2, VH * .3);
-  const r = $('wait').querySelector('.gap').getBoundingClientRect(), y = r.bottom - 28, ids = roster(Net.M), cap = capOf(Net.M.md), w = Math.min(VW, cap > 4 ? 780 : 560) / cap, s = clamp(Math.min(w / 88, r.height / 170), .6, 1.5);
+  sunburst('#1fa99a', '#35bfae', VW / 2, VH * .3); if (!Net.M) return;   // 并桌的一瞬间还没有新房间
+  const r = $('wait').querySelector('.gap').getBoundingClientRect(), y = r.bottom - 28, ids = roster(Net.M), cap = capM(Net.M), w = Math.min(VW, cap > 4 ? 780 : 560) / cap, s = clamp(Math.min(w / 88, r.height / 170), .6, 1.5);
   ground(y - 8, '#8fe0c8', '#0f6a66');
-  text(c, solo ? '单人练习' : '铁匠集合！', VW / 2, r.top + 16, 36, '#ffd23f', { rot: -.04 });
+  text(c, Net.M?.rk ? '排位赛' : solo ? '单人练习' : '铁匠集合！', VW / 2, r.top + 16, 36, '#ffd23f', { rot: -.04 });
   for (let i = 0; i < cap; i++) {
     const x = VW / 2 + (i - (cap - 1) / 2) * w, id = ids[i]; c.fillStyle = 'rgba(43,26,46,.28)'; c.beginPath(); c.ellipse(x, y, 32 * s, 9 * s, 0, 0, TAU); c.fill();
     if (!id) { text(c, '空位', x, y - 34 * s, 17, 'rgba(255,255,255,.9)'); continue; }
@@ -527,12 +527,12 @@ const spk = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const sndUI = () => document.querySelectorAll('.snd').forEach(b => b.innerHTML = spk(Sfx.on)); sndUI();
 document.querySelectorAll('.snd').forEach(b => b.onclick = () => { Sfx.toggle(); sndUI(); });
 let quitT = 0;
-document.querySelectorAll('.quit').forEach(b => { b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'; b.onclick = () => { if ((screen === 'forge' || screen === 'coop' || screen === 'bomb' || screen === 'party') && Date.now() - quitT > 2500) { quitT = Date.now(); return toast('再点一次离开本局'); } leave(); }; });
+document.querySelectorAll('.quit').forEach(b => { b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'; b.onclick = () => { if ((screen === 'forge' || screen === 'coop' || screen === 'bomb' || screen === 'party') && Date.now() - quitT > 2500) { quitT = Date.now(); return toast(rankLive() ? `排位中途离开扣${RANK_QUIT}分，再点一次离开` : '再点一次离开本局'); } rankQuit(); leave(); }; });
 addEventListener('pointerdown', () => Sfx.init(), true); addEventListener('keydown', () => Sfx.init(), true);
 const pick = d => { hero = (hero + d + 6) % 6; save('hero', hero); setLook({ ch: hero + 1 }); Sfx.play('tap'); };
 $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);
-$('nick').onchange = () => save('nick', nick());
-$('quick').onclick = () => { const r = Net.openRooms()[0]; r ? enter(r.c, true) : enter(code4(), 'new'); };
+$('nick').onchange = () => setNick($('nick').value);
+$('quick').onclick = () => { const r = Net.openRooms().find(r => !r.k); r ? enter(r.c, true) : enter(code4(), 'new'); };
 $('make').onclick = () => enter(code4(), 'new');
 $('joinBtn').onclick = () => { const v = $('codeIn').value.trim(); /^\d{4}$/.test(v) ? enter(v, false) : toast('请输入四位数字房间码'); };
 $('codeIn').onkeydown = e => { if (e.key === 'Enter') $('joinBtn').click(); };
