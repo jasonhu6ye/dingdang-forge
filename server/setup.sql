@@ -330,6 +330,19 @@ begin
     select jsonb_build_object('me', (select k from r where id = me), 'list', (select coalesce(jsonb_agg(jsonb_build_object('name', t.name, 'rp', t.rp) order by t.k, t.name), '[]') from (select * from r order by k, name limit 50) t)));
 end $$;
 
+-- 眼力榜（翻个底朝天）：ze 无尽最多几单，zs 闯关总星数，zd 今天的每日一翻用时（越少越好）
+create or replace function public.dd_eyes(p_token text, p_kind text, p_day int) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me bigint := forge.who(p_token);
+begin
+  if me is null then return '{"err":"auth"}'; end if;
+  return (with s as (select u.id, u.name, case p_kind
+      when 'ze' then case when u.data #>> '{profile,ze}' ~ '^\d{1,4}$' then (u.data #>> '{profile,ze}')::int else 0 end
+      when 'zs' then (select coalesce(sum(least(x.v::int, 3)), 0)::int from jsonb_array_elements_text(case when jsonb_typeof(u.data #> '{profile,zs}') = 'array' then u.data #> '{profile,zs}' else '[]' end) with ordinality x(v, i) where x.v ~ '^\d$' and x.i <= 60)
+      else case when u.data #>> '{profile,zd,0}' = p_day::text and u.data #>> '{profile,zd,1}' ~ '^\d{4,7}$' then (u.data #>> '{profile,zd,1}')::int else 0 end end as v from forge.users u),
+    r as (select s.*, rank() over (order by case when p_kind = 'zd' then s.v else -s.v end) as k from s where s.v > 0)
+    select jsonb_build_object('me', (select k from r where id = me), 'list', (select coalesce(jsonb_agg(jsonb_build_object('name', t.name, 'v', t.v, 'k', t.k) order by t.k, t.name), '[]') from (select * from r order by k, name limit 50) t)));
+end $$;
+
 -- 公会。等级 = 1 + 根号(经验/500)；妖王每周一刷新，血量看人数和等级
 create or replace function forge.guild_lv(p_exp int) returns int language sql immutable set search_path = '' as $$ select 1 + floor(sqrt(p_exp / 500.0))::int $$;
 create or replace function forge.week() returns int language sql stable set search_path = '' as $$ select ((current_date - date '1970-01-05') / 7)::int $$;
@@ -537,8 +550,8 @@ begin
 end $$;
 
 revoke all on all functions in schema forge from public;
-revoke all on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_guild(text, text, text, int) from public;
+revoke all on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_eyes(text, text, int), public.dd_guild(text, text, text, int) from public;
 grant usage on schema public to anon;
-grant execute on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_guild(text, text, text, int) to anon;
+grant execute on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_eyes(text, text, int), public.dd_guild(text, text, text, int) to anon;
 notify pgrst, 'reload schema';
 select '好了，账号、好友、留言板、公会、恢复码、朋友圈和主页封面都装好了' as 结果;
