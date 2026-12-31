@@ -13,19 +13,19 @@ function fdPay(o) {   // 一局打完：累计找对多少、最高连击、零�
 const drawRingOn = p => p.zt >= 500;
 /* ---------- 单人：出题、计时、结算 ---------- */
 function denRun(m, l = 1) {
-  const day = dayNo(), L = m === 'lv' ? fdLevel(l) : null, S = { m, L, l, over: 0, w: 0, ok: 0, day, qs: L ? L.qs : m === 'day' ? fdDaily(day) : null, max: L ? L.sec : 60, left: L ? L.sec : 45, used: 0, base: 0, t0: 0, bad: 9, seed: 1 + rnd(1e6) }; DEN.run = S; DEN.from = 1; solo = true; Net.solo(); key = '';
+  const day = dayNo(), L = m === 'lv' ? fdLevel(l) : null, S = { m, L, l, over: 0, w: 0, ok: 0, day, qs: L ? L.qs : m === 'day' ? fdDaily(day) : null, max: L ? L.sec : 75, left: L ? L.sec : 45, used: 0, base: 0, t0: 0, bad: 9, seed: 1 + rnd(1e6) }; DEN.run = S; DEN.from = 1; solo = true; Net.solo(); key = '';
   const q = denQ(S, 1), P = { g: 6, o: q, r: 1, rs: S.qs?.length || 0, sn: 1, sd: q.seed, d: q.d, th: q.th, fe: -1, ph: 'ready', t: 2.4, pt: [0], gp: [0], dn: [0], pr: [0], out: [0], wr: [0], mx: [0], cd: [0], im: [0], tm: [0], cl: [], ce: [], en: 0, ek: 0, who: -1, hp: 0, hm: 0, ms: 0, cu: 0, sk: 0, sy: [], win: [], no: 1 };
   Net.M = { ...newM(1), id: 1 + rnd(1e6), ph: 'find', md: 15, bn: 0, pl: [Net.me], fd: P }; $('fMap').hidden = true; onM(Net.M);
 }
 function denQ(S, r) {
   if (S.qs) return S.qs[r - 1]; const ks = r < 4 ? [1, 2, 4] : r < 8 ? [1, 2, 3, 4, 9, 11] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], pool = ks.filter(k => k !== S.lk); S.lk = pool[fdRng(S.seed + r * 31)() * pool.length | 0];
-  return { seed: S.seed + r * 7919, d: Math.min(10, .8 + r * .32), th: 1 + Math.floor((r - 1) / 5) % 6, fe: festNow()?.i ?? -1, kinds: [S.lk], rows: r > 9 && r % 5 === 0 ? 10 : 7, trap: r > 14 ? 2 : r > 5 ? 1 : 0, gold: 1 };
+  return { seed: S.seed + r * 7919, d: Math.min(10, .8 + r * .32), th: 1 + Math.floor((r - 1) / 5) % 6, fe: festNow()?.i ?? -1, kinds: [S.lk], rows: Math.min(40, 12 + r), trap: r > 14 ? 2 : r > 5 ? 1 : 0, gold: 1 };
 }
 function denTick(dt) {
   const P = fdNow(), S = DEN.run, V = FV; if (!S || !V) return;
   if (S.over) { if (P.ph === 'show' && Date.now() > S.over) { P.ph = 'end'; denEnd(); } return; }
   if (P.ph === 'ready') { P.t -= dt; if (P.t <= 0) { P.ph = 'play'; S.t0 = Date.now(); } return; } if (P.ph !== 'play') return;
-  if (V.done) { if (T - V.done < .6) return; S.ok++; if (P.rs && P.r >= P.rs) return denStop(true); P.r++; const q = denQ(S, P.r); P.o = q; P.sn++; P.sd = q.seed; P.d = q.d; P.th = q.th; P.ph = 'ready'; P.t = S.m === 'day' ? 1.2 : 1.6; return; }
+  if (V.done) { if (T - V.done < .6) return; S.ok++; if (S.m === 'end') denTime(3 + P.o.rows * .35); if (P.rs && P.r >= P.rs) return denStop(true); P.r++; const q = denQ(S, P.r); P.o = q; P.sn++; P.sd = q.seed; P.d = q.d; P.th = q.th; P.ph = 'ready'; P.t = S.m === 'day' ? 1.2 : 1.6; return; }
   if (S.m === 'day') S.used = S.base + (Date.now() - S.t0) / 1000; else { S.left -= dt; if (S.left <= 0) { S.left = 0; return denStop(false); } }
   if ((S.L?.boss || S.m === 'end' && P.r > 6) && (S.bad -= dt) <= 0 && !V.fx) { S.bad = S.L ? 9 + rnd(4) : 15 + rnd(6); const k = [0, 1, 2, 4, 5, 3][rnd(S.L && S.L.ch < 2 ? 3 : 6)]; toast(`${S.L ? '妖怪' : '老鼠'}使坏：${FDCARD[k][0]}`); fdFx(k); }
 }
@@ -34,7 +34,7 @@ const denTime = s => { const S = DEN.run; if (S && S.m !== 'day') S.left = Math.
 const denGood = () => { const S = DEN.run; if (S.m !== 'day') return denTime(1.5); if (FV.done) S.used = S.base = S.base + (Date.now() - S.t0) / 1000; };
 function denBad(X, Y) { const S = DEN.run; S.w++; if (S.m === 'day') { S.base += 3; fdPop('+3秒', X, Y - 34, '#ff8d7a', 24); } else { S.left = Math.max(0, S.left - 4); fdPop('-4秒', X, Y - 34, '#ff8d7a', 24); } }
 function denHint() {   // 第一关手把手圈出来；闯关里找了很久没找到也圈一下
-  const S = DEN.run, V = FV; if (!S || S.over || S.m !== 'lv' || V.done || fdNow().ph !== 'play') return -1; const wait = S.l === 1 && V.found < 3 ? 1.5 : 14; if (T - V.last < wait) return -1; if (V.hk == null || fdTook(V.hk) || V.hsn !== V.sn) { V.hk = fdOpen()[0] ?? -1; V.hsn = V.sn; } return V.hk;
+  const S = DEN.run, V = FV; if (!S || S.over || S.m !== 'lv' || V.done || fdNow().ph !== 'play') return -1; const wait = S.l === 1 && V.found < 2 ? 2.5 : 22; if (T - V.last < wait) return -1; if (V.hk == null || fdTook(V.hk) || V.hsn !== V.sn) { V.hk = fdOpen()[0] ?? -1; V.hsn = V.sn; } return V.hk;
 }
 function denStop(win) { const S = DEN.run, P = fdNow(); S.win = win; S.over = Date.now() + (win ? 350 : 1900); FV.fx = null; P.ph = 'show'; if (!win) { Sfx.play('ko'); pops.push({ s: '时间到！', t: 0, big: 1, fill: '#ff8d7a' }); } fdHand(); findDom(); }
 function denEnd() {

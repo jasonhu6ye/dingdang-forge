@@ -128,7 +128,7 @@ function drawGood(q, g, o = {}) {
 // 小图缓存：每样东西只画一次，外面带一圈白边，堆在一起也看得清
 const GS = new Map();
 function goodSprite(g, o = {}, px = 1, dark = 0) {
-  const k = [g, o.e || 0, o.st || 0, o.od || 0, o.nb || 0, px, dark].join(); let s = GS.get(k); if (s) return s; if (GS.size > 420) GS.clear();
+  const k = [g, o.e || 0, o.st || 0, o.od || 0, o.nb || 0, px, dark].join(); let s = GS.get(k); if (s) return s; if (GS.size > 520) GS.clear();
   const R = 42, w = Math.ceil(R * 2 * px), a = document.createElement('canvas'), b = document.createElement('canvas'); a.width = a.height = b.width = b.height = w; const q = a.getContext('2d'), z = b.getContext('2d'); q.scale(px, px); q.translate(R, R); drawGood(q, g, o);
   if (['lamp', 'ice'].includes(FDG[g].id)) { const d = q.getImageData(0, 0, w, w); for (let i = 3; i < d.data.length; i += 4) d.data[i] = Math.max(0, Math.min(255, (d.data[i] - 215) * 6.4)); q.putImageData(d, 0, 0); }
   const t = document.createElement('canvas'); t.width = t.height = w; const v = t.getContext('2d'); v.drawImage(a, 0, 0); v.globalCompositeOperation = 'source-in'; v.fillStyle = dark ? INK : '#fff'; v.fillRect(0, 0, w, w);
