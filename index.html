@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>叮当大乱锻</title>
+<meta name="description" content="Q版漫画画风的多人锻造PK网页小游戏。2到4人进同一个房间，每人10个武器胚子，按概率强化，失败会退级或碎掉，最后各选一件作品参赛，等级最高者获胜。支持房间码、快速匹配和单人练习，主页有展品栏、铁匠档案、每日任务、成就和兵器图鉴。Chibi comic multiplayer weapon enhancement forging game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
+<style>
+:root{--ink:#2b1a2e;--y:#ffd23f;--r:#e8372c;--w:#fffaf0;--t:#1fa99a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#ff8a2b;color:var(--ink);font:17px/1.35 "ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation;color-scheme:light}
+canvas{display:block}#cv{position:fixed;inset:0;width:100%;height:100%}
+.ui{position:fixed;inset:0;max-width:480px;margin:auto;display:flex;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{min-height:46px;border:3.5px solid var(--ink);border-radius:16px;background:var(--w);box-shadow:0 5px 0 var(--ink);padding:4px 8px;font-size:19px;white-space:nowrap;cursor:pointer;touch-action:manipulation}
+button:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+button:disabled{filter:grayscale(.7);opacity:.6;cursor:default}
+button:focus-visible,input:focus-visible{outline:4px solid #2f74e8;outline-offset:2px}
+.y{background:var(--y)}.r{background:var(--r);color:#fff}.t{background:var(--t);color:#fff}
+.sq{width:46px;padding:0;display:grid;place-items:center;flex:none}.sq svg{width:24px;height:24px}
+.row{display:flex;gap:10px}.row>*{flex:1}.row>.sq{flex:none}.gap{flex:1;min-height:0}
+.panel{background:var(--w);border:4px solid var(--ink);border-radius:22px;padding:14px;display:grid;gap:12px;box-shadow:0 6px 0 var(--ink)}
+h1{margin:0;text-align:center;font-weight:400;font-size:clamp(46px,15vw,70px);line-height:1;color:var(--y);-webkit-text-stroke:11px var(--ink);paint-order:stroke fill;filter:drop-shadow(0 6px 0 var(--ink));transform:rotate(-3deg)}
+.sub{margin:4px auto 0;background:var(--ink);color:#fff;border-radius:10px;padding:3px 14px;font-size:16px}
+input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;padding:0 12px;background:#fff;font-size:18px;user-select:text;-webkit-user-select:text}
+.note{font-size:15px;text-align:center;margin:0}
+#rooms{display:flex;gap:8px;overflow-x:auto}#rooms button{flex:none;font-size:16px;min-height:44px;box-shadow:none}
+.code{font-size:44px;line-height:1;letter-spacing:.12em;text-align:center;color:var(--r)}
+#clock{flex:1;align-self:center;text-align:center;font-size:30px;line-height:1;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}#clock.hot{color:#ff6b4a}
+#riv{display:flex;gap:6px;min-height:58px}.rv{flex:1;display:flex;align-items:center;gap:4px;background:var(--w);border:3px solid var(--ink);border-radius:14px;padding:2px 6px 2px 2px;font-size:14px;line-height:1.15}
+.rv canvas{width:44px;height:48px;flex:none}.rv b{font-weight:400;font-size:19px;color:var(--r)}.rv span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv.ok{background:#c9f2d8}.rv.off{opacity:.55}
+#odds{display:flex;height:34px;border:3.5px solid var(--ink);border-radius:12px;overflow:hidden;font-size:15px;color:#fff;background:var(--ink);gap:3px}
+#odds div{display:grid;place-items:center;white-space:nowrap;overflow:hidden;transition:flex-basis .2s;flex:0 0 auto}#o1{background:#1c9a5f}#o2{background:#c2620c}#o3{background:#c81e3a}
+#tray{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#tray button{position:relative;min-height:0;height:clamp(46px,8.2vh,62px);padding:0;border-width:3px;border-radius:12px;box-shadow:none;background:#f3dcc0;overflow:hidden}
+#tray button:active{transform:none;box-shadow:none}#tray canvas{width:100%;height:100%}#tray i{position:absolute;right:4px;bottom:1px;font-style:normal;font-size:17px;line-height:1.1;-webkit-text-stroke:4px #fff;paint-order:stroke fill}
+#tray .on{background:var(--y);outline:4px solid #fff;outline-offset:-1px}#tray .dead{background:#75606b;opacity:.75}
+#hit{flex:1.6;font-size:26px;min-height:62px}#sub{font-size:18px;min-height:62px;line-height:1.15}
+#toast{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);background:var(--ink);color:#fff;border-radius:14px;padding:10px 18px;font-size:18px;z-index:9;text-align:center;max-width:86vw}
+#help{position:fixed;inset:0;background:rgba(43,26,46,.72);display:grid;place-items:center;padding:16px;z-index:8}#help .panel{max-width:430px;max-height:92vh;overflow:auto}#help h2{margin:0;font-weight:400;font-size:28px}#help p{margin:0;font-size:16px}
+#tab{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:14px;text-align:center}#tab div{background:#ffe9b8;border-radius:8px;padding:3px 0}
+#menu{overflow-y:auto;scrollbar-width:none;gap:18px}#menu>*{flex-shrink:0}#mid{display:flex;flex-direction:column;gap:8px;min-height:calc(100% - 40px)}#mid>*{flex-shrink:0}
+.side{display:grid;gap:18px;align-content:start}#sideR{padding-bottom:10px}h2{margin:0;font-weight:400;font-size:24px;line-height:1.1}h2 span{font-size:17px;color:var(--r)}small{font-size:14px;line-height:1.3}
+#lvRow{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center}#lvN{height:64px;border:4px solid var(--ink);border-radius:50%;background:var(--y);display:grid;place-items:center;font-size:32px}#lvT{font-size:21px;line-height:1.2}
+.bar{height:16px;border:3px solid var(--ink);border-radius:9px;background:#fff;overflow:hidden;margin:3px 0}.bar i{display:block;height:100%;background:var(--t)}
+#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;font-size:14px}#stats div{background:#ffe9b8;border-radius:12px;padding:6px 2px}#stats b{display:block;font-weight:400;font-size:24px;line-height:1.1;color:var(--r)}
+#quests{display:grid;gap:10px}.q{display:grid;grid-template-columns:1fr auto;font-size:17px;line-height:1.2}.q .bar{grid-column:1/-1}.q.ok .bar i{background:var(--y)}.q.ok span:last-child{color:#157a49}
+#medals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 4px;text-align:center;font-size:15px;line-height:1.2}#medals canvas{width:100%;height:58px}#medals small{display:block;font-size:13px}#medals .no{color:#74656f}
+#dex{width:100%;height:270px}
+@media(min-width:1000px){#menu{max-width:1240px;display:grid;grid-template-columns:minmax(0,1fr) 452px minmax(0,1fr);align-items:start;gap:24px}#mid{order:2;min-height:100%}#sideL{order:1;padding-top:8px}#sideR{order:3;padding-top:8px}#medals canvas{height:48px}#dex{height:236px}}
+#shelf{position:relative;background:#8a4b2b;border:4px solid var(--ink);border-radius:16px;padding:16px 8px 8px;box-shadow:0 5px 0 var(--ink);margin:10px 0 4px}
+#shelfT{position:absolute;top:-15px;left:50%;transform:translateX(-50%);background:var(--y);border:3px solid var(--ink);border-radius:10px;padding:0 14px;font-size:16px;line-height:22px;white-space:nowrap}
+#show{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.ex{position:relative;height:64px;border:3px solid var(--ink);border-radius:12px;background:#5e2f1c;overflow:hidden;color:#fff}
+.ex canvas{position:absolute;inset:0;width:100%;height:100%}
+.ex b{position:absolute;right:5px;top:0;font-weight:400;font-size:24px;line-height:1.1;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+.ex span{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:13px;line-height:18px;background:var(--ink);white-space:nowrap}
+.ex.no{border-style:dashed;display:grid;place-items:center;font-size:14px;color:#f3d3b0}
+@media(max-height:720px){#mid{gap:6px}#menu h1{font-size:42px;-webkit-text-stroke-width:9px;margin-top:-50px;pointer-events:none}#menu .sub{font-size:14px}#mid .panel{gap:9px;padding:10px 12px}}
+@media(max-height:610px){#menu .sub{display:none}.ex{height:54px}}
+</style></head><body>
+<canvas id="cv" aria-label="游戏画面"></canvas>
+
+<section class="ui" id="menu">
+<div id="mid">
+  <div class="row"><button class="sq" id="qBtn" aria-label="玩法说明"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M7 8a5 5 0 1 1 7 4.6c-1.6.8-2 1.6-2 3M12 20.5v.1"/></svg></button><span></span><button class="sq snd" aria-label="声音"></button></div>
+  <h1>叮当大乱锻</h1><p class="sub">十个胚子，赌出最强一锤</p>
+  <div class="row" style="flex:1 0 auto;align-items:center;min-height:112px"><button class="sq" id="prev" aria-label="上一个角色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span></span><button class="sq" id="next" aria-label="下一个角色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div id="shelf" aria-label="我的展品"><span id="shelfT">我的展品</span><div id="show"></div></div>
+  <div class="panel">
+    <input id="nick" maxlength="6" autocomplete="off" aria-label="你的名字" placeholder="给自己起个名字">
+    <div class="row"><button class="r" id="quick">快速匹配</button><button class="y" id="solo">单人练习</button></div>
+    <div class="row"><button id="make" style="flex:1.2">创建房间</button><input id="codeIn" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="四位房间码" placeholder="房间码"><button id="joinBtn" style="flex:.8">加入</button></div>
+    <div id="rooms" hidden></div>
+    <p class="note" id="netNote">正在连接联机大厅…</p>
+  </div>
+</div>
+<div class="side" id="sideL">
+  <div class="panel"><h2>铁匠档案</h2><div id="lvRow"><div id="lvN"></div><div><div id="lvT"></div><div class="bar"><i id="lvB"></i></div><small id="lvX"></small></div></div><div id="stats"></div></div>
+  <div class="panel"><h2>每日任务</h2><div id="quests"></div><small>每完成一项得40经验，每天零点刷新</small></div>
+</div>
+<div class="side" id="sideR">
+  <div class="panel"><h2>成就</h2><div id="medals"></div></div>
+  <div class="panel"><h2>兵器图鉴 <span id="dexN"></span></h2><canvas id="dex" role="img" aria-label="兵器图鉴"></canvas></div>
+</div>
+</section>
+
+<section class="ui" id="wait" hidden>
+  <div class="row"><button class="sq quit" aria-label="离开"></button><span></span><button class="sq snd" aria-label="声音"></button></div>
+  <div class="gap"></div>
+  <div class="panel">
+    <div id="codeBox"><p class="note">房间码，发给朋友就能进来</p><div class="code" id="code"></div></div>
+    <div class="row" id="inv"><button id="copy">复制邀请</button></div>
+    <div class="row" id="botRow" style="align-items:center"><button class="sq" id="bm" aria-label="减少电脑">−</button><p class="note" id="botN" style="font-size:18px"></p><button class="sq" id="bp" aria-label="增加电脑">+</button></div>
+    <button class="r" id="start" style="font-size:24px;min-height:56px">开始锻造</button>
+    <p class="note" id="waitNote"></p>
+  </div>
+</section>
+
+<section class="ui" id="forge" hidden>
+  <div class="row"><button class="sq quit" aria-label="离开"></button><div id="clock">2:00</div><button class="sq snd" aria-label="声音"></button></div>
+  <div id="riv"></div>
+  <div class="gap" id="stage"></div>
+  <div id="work" style="display:grid;gap:8px">
+    <div id="odds"><div id="o1"></div><div id="o2"></div><div id="o3"></div></div>
+    <div id="tray"></div>
+    <div class="row"><button class="y" id="sub">提交参赛</button><button class="r" id="hit">强化！</button></div>
+  </div>
+</section>
+
+<section class="ui" id="duel" hidden>
+  <div class="gap"></div>
+  <div id="endBox" class="row" hidden><button id="bye">回主页</button><button class="r" id="again">再来一局</button></div>
+</section>
+
+<div id="help" hidden><div class="panel"><h2>怎么玩</h2>
+<p>每人10个胚子，限时2分钟。选一个胚子敲“强化”，成功升1级，最高+15。你打造过的最强三件会摆进主页的展品栏，后来碎了也算。</p>
+<p>失败时，要么退1级，要么胚子直接碎掉。等级越高越难成，也越容易碎。</p>
+<p>挑一件最满意的点“提交参赛”，提交后不能改。时间到会自动提交等级最高的一件。</p>
+<p>所有人亮兵器，等级最高者赢。同级时，剩余胚子多的赢，还一样就是平局。</p>
+<p>冲到各等级的成功率：</p><div id="tab"></div>
+<button class="y" id="hOk">知道了</button></div></div>
+<div id="toast" role="status" hidden></div>
+<script src="js/art.js"></script><script src="js/sfx.js"></script><script src="js/mqtt.min.js"></script><script src="js/online.js"></script><script src="js/save.js"></script><script src="js/net.js"></script><script src="js/game.js"></script>
+</body></html>

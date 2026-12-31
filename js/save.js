@@ -1,0 +1,70 @@
+// 个人存档：先存本机，再同步到账号（data/users/<id>/），换设备也能看到。没有保存权限的访客只留在本机。
+const num = (v, hi = 1e7) => clamp(Math.floor(Number(v) || 0), 0, hi);
+class Store {
+  constructor(key, tidy, merge) { this.key = key; this.tidy = tidy; this.join = merge; this.v = tidy({}); this.doc = null; this.remote = null; this.busy = false; this.timer = 0; this.onChange = null; }
+  put(more) {
+    const next = this.tidy(this.join(this.v, this.tidy(more || {}))); if (JSON.stringify(next) === JSON.stringify(this.v)) return;
+    this.v = next; try { localStorage.setItem('dd_' + this.key, JSON.stringify(next)); } catch (e) {} this.onChange?.();
+  }
+  set(more) { this.put(more); this.later(); }
+  later() { if (!this.timer) this.timer = setTimeout(() => { this.timer = 0; this.flush(); }, 2500); }
+  // 只有确认读到过服务器上的记录后才写，避免用旧数据盖掉别的设备的进度
+  async flush() {
+    if (!this.doc || this.remote === null || this.busy) return;
+    const s = JSON.stringify(this.v); if (s === this.remote) return;
+    this.busy = true;
+    try { await this.doc.set(JSON.parse(s)); this.remote = s; } catch (e) { this.doc = null; }
+    this.busy = false; if (this.doc && JSON.stringify(this.v) !== this.remote) this.later();
+  }
+  local() { try { this.put(JSON.parse(localStorage.getItem('dd_' + this.key) || '{}')); } catch (e) {} }
+  link(doc) {
+    this.doc = doc;
+    doc.onSnapshot(s => {
+      const got = this.tidy(s.exists ? s.data() : {}); if (!s.metadata?.fromCache) this.remote = JSON.stringify(got);
+      this.put(got); if (this.remote !== null && JSON.stringify(this.v) !== this.remote) this.later();
+    }, () => { this.doc = null; });
+  }
+}
+// 展品栏：强化等级最高的三件（同一件只算一次，按它到过的最高等级；之后碎了也保留）
+const Gallery = new Store('gallery', o => {
+  const m = new Map();
+  for (const x of Array.isArray(o.items) ? o.items : []) { const q = { id: String(x?.id ?? '').slice(0, 40), t: num(x?.t, 5), lv: num(x?.lv, 15), at: num(x?.at, 1e15) }; if (!q.id || q.lv < 1) continue; const p = m.get(q.id); if (!p || q.lv > p.lv) m.set(q.id, q); }
+  return { items: [...m.values()].sort((a, b) => b.lv - a.lv || a.at - b.at || (a.id < b.id ? -1 : 1)).slice(0, 3) };
+}, (a, b) => ({ items: [...a.items, ...b.items] }));
+// 档案：数字只增不减，合并时取大；每日任务按日期，日期新的为准
+const Profile = new Store('profile', o => ({
+  hits: num(o.hits), broke: num(o.broke), games: num(o.games), wins: num(o.wins), best: num(o.best, 15), quests: num(o.quests),
+  dex: [0, 1, 2, 3, 4, 5].map(i => num(o.dex?.[i], 63)), day: /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '', dq: [0, 1, 2].map(i => num(o.dq?.[i], 9999))
+}), (a, b) => {
+  const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests']) r[k] = Math.max(a[k], b[k]);
+  r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
+  r.dq = a.day === b.day ? a.dq.map((v, i) => Math.max(v, b.dq[i])) : (a.day > b.day ? a : b).dq; return r;
+});
+const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const QUESTS = [['敲满30锤', 30], ['敲出一件+7', 1], ['赢下一局', 1]];
+const TITLES = [[30, '锻神'], [22, '锻造宗师'], [15, '锻造大师'], [10, '锻造师'], [6, '熟练铁匠'], [3, '小铁匠'], [1, '打铁学徒']];
+const MEDALS = [ // 名字, 条件说明, 兵器, 品阶, 进度, 目标
+  ['开炉', '累计敲10锤', 1, 1, p => p.hits, 10], ['首胜', '赢下第一局', 0, 2, p => p.wins, 1], ['紫电', '敲出+7', 3, 3, p => p.best, 7], ['鎏金', '敲出+10', 2, 4, p => p.best, 10],
+  ['神兵', '敲出+13', 4, 5, p => p.best, 13], ['登顶', '敲出满级+15', 0, 5, p => p.best, 15], ['常胜', '赢下10局', 1, 4, p => p.wins, 10], ['碎碎平安', '敲碎50个', 5, 3, p => p.broke, 50]
+];
+const Me = {
+  day() { const p = Profile.v, d = today(); return p.day === d ? p.dq : [0, 0, 0]; },
+  xp() { const p = Profile.v; return p.hits + p.games * 10 + p.wins * 30 + p.quests * 40; },
+  // 每级所需经验递增：第 n 级从 40*(n-1)^2 开始
+  level() { const x = this.xp(), n = 1 + Math.floor(Math.sqrt(x / 40)), a = 40 * (n - 1) ** 2, b = 40 * n ** 2; return { n, title: TITLES.find(t => n >= t[0])[1], now: x - a, need: b - a }; },
+  // add: 要累加的数字；q: 每日任务增量；返回新完成的任务和成就名
+  record(add, q = [0, 0, 0], o = {}) {
+    const p = Profile.v, old = this.day(), dq = old.map((v, i) => v + q[i]), news = [], before = MEDALS.map(m => m[4](p) >= m[5]);
+    const done = QUESTS.filter((x, i) => old[i] < x[1] && dq[i] >= x[1]); const n = { ...p, day: today(), dq, quests: p.quests + done.length, dex: [...p.dex] };
+    for (const k in add) n[k] += add[k]; if (o.lv) { n.best = Math.max(n.best, o.lv); n.dex[o.t] |= 1 << tierOf(o.lv); }
+    Profile.set(n); done.forEach(x => news.push('每日任务完成：' + x[0])); MEDALS.forEach((m, i) => { if (!before[i] && m[4](Profile.v) >= m[5]) news.push('获得成就：' + m[0]); }); return news;
+  },
+  async init() {
+    let w = 0, g = 0; try { w = localStorage.getItem('dd_wins'); g = localStorage.getItem('dd_games'); } catch (e) {}
+    Gallery.local(); Profile.local(); Profile.put({ wins: w, games: g });
+    try {
+      const use = n => window.claude?.use?.(n), [db, user] = await Promise.all([use('db'), use('user')]), id = await user?.id(); if (!db || !id) return;
+      const col = db.collection('data/users/' + id); Gallery.link(col.doc('gallery')); Profile.link(col.doc('profile'));
+    } catch (e) {}
+  }
+};
