@@ -1,6 +1,6 @@
 // 传炸弹：大家轮流敲同一件装备，碎在谁手上，谁这回合没分。房主计算，其他人把动作放进自己的状态 ba。
-const BRATE = [100, 95, 90, 85, 80, 74, 68, 62, 56, 50, 45, 40, 35, 30, 25, 22, 19, 16, 13, 10];   // 冲到 +1…+20 的成功率
-const BBOOM = [0, .2, .25, .3, .38, .45, .52, .6, .68, .75, .8, .85, .9, .95, 1, 1, 1, 1, 1, 1];   // 失败后碎掉的概率，其余退1级
+const BRATE = [100, 95, 90, 86, 82, 79, 77, 76, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75];   // 冲到 +1…+20 的成功率
+const BBOOM = [0, .2, .25, .32, .4, .46, .52, .56, .6, .62, .64, .66, .68, .7, .72, .74, .76, .78, .8, .8];   // 失败后碎掉的概率，其余退1级
 const BTURN = 7, BSAFE = 3, BPROP = [['幸运粉', '这一锤成功率+20%', 1], ['免碎符', '这一锤就算碎也只退1级', 0], ['跳过', '不敲，直接传给下一个人', 5]];
 let BV = null, bSeq = 1, bBot = 0, bSig = '';
 const bomb = () => Net.M?.bm, bHolder = B => B.ph === 'end' ? '' : B.od[B.i] || '', bHot = B => B.ot.length > 0 || B.left <= 0;   // 时间到以后和加时赛：失败必碎
@@ -29,7 +29,7 @@ function bAfter(B) {   // 一回合结束：看时间、看平分
 function bNext(B) { B.i = (B.i + 1) % B.od.length; if (B.od.length < 2) return bAfter(B); bTurn(B); }
 function bHit(B) {
   const id = bHolder(B), ok = Math.random() * 100 < bUp(B);
-  if (ok) { B.lv++; B.rp[id] = (B.rp[id] || 0) + B.lv; bEvt(B, 'up', id, B.lv); if (B.lv >= 20) { for (const p of B.od) B.pt[p] += (B.rp[p] || 0) + BSAFE; bWait(B, 3.4, 'after'); } else bWait(B, 1.15, 'pass'); return; }
+  if (ok) { B.lv++; B.rp[id] = (B.rp[id] || 0) + B.lv; bEvt(B, 'up', id, B.lv); if (B.lv >= 20) { if (B.ot.length) B.out.push(...B.od.filter(p => p !== id)); else B.pt[id] += B.rp[id] + BSAFE; for (const p of B.od) if (p !== id) B.rp[p] = 0; bWait(B, 3.6, 'after'); } /* 敲到+20的人独赢这回合 */ else bWait(B, 1.15, 'pass'); return; }
   if (Math.random() >= bBreak(B)) { B.lv = Math.max(0, B.lv - 1); bEvt(B, 'down', id, B.lv); return bWait(B, 1.15, 'pass'); }
   if (B.gd) { B.lv = Math.max(0, B.lv - 1); bEvt(B, 'save', id, B.lv); return bWait(B, 1.6, 'pass'); }
   bEvt(B, 'break', id, B.lv); if (B.ot.length) B.out.push(id); else for (const p of B.od) if (p !== id) B.pt[p] += (B.rp[p] || 0) + BSAFE; B.rp[id] = 0; bWait(B, 3.6, 'after');
@@ -78,7 +78,7 @@ function bombEvt() {   // 新事件变成动画
 }
 function bombReveal() {
   const V = BV, s = V.st, S = stagePos('bStage'); V.st = null; V.lv = s.k === 'break' ? s.v : s.v; const mine = s.id === Net.me;
-  if (s.k === 'up') { const big = s.v >= 7; Sfx.play(big ? 'perfect' : 'good'); V.faces[s.id] = ['happy', 1]; spark(S.x, S.y, big ? 34 : 14, ELEMS[tierOf(s.v)].c); pops.push({ s: `+${s.v}分`, t: 0, big, fill: '#ffe04a' }); if (s.v >= 20) { news = { s: '敲到满级！这回合人人拿分', t: 0 }; Sfx.play('win'); } }
+  if (s.k === 'up') { const big = s.v >= 7; Sfx.play(big ? 'perfect' : 'good'); V.faces[s.id] = ['happy', 1]; spark(S.x, S.y, big ? 34 : 14, ELEMS[tierOf(s.v)].c); pops.push({ s: `+${s.v}分`, t: 0, big, fill: '#ffe04a' }); if (s.v >= 20) { news = { s: `${bName(s.id)}敲到+20，独赢这回合！`, t: 0 }; pops.push({ s: '独赢！', t: 0, big: 1, fill: '#ff9df0', col: '#8a1f86' }); Sfx.play('win'); } }
   else if (s.k === 'down') { Sfx.play('miss'); V.faces[s.id] = ['hit', 1]; pops.push({ s: '退级！', t: 0, fill: '#9fd3ff', col: '#1b4fb0' }); }
   else if (s.k === 'save') { Sfx.play('good'); V.faces[s.id] = ['happy', 1.2]; pops.push({ s: '护住了！', t: 0, big: 1, fill: '#a9f0c4', col: '#157a49' }); }
   else { V.boom = 1; V.shake = .6; V.faces[s.id] = ['ko', 9]; Sfx.play('crack'); Sfx.play('boom'); shards(S.x, S.y, V.w, s.v); spark(S.x, S.y - 20 * S.u, 50, '#ff7a2c'); pops.push({ s: '炸了！', t: 0, big: 1, fill: '#ff6a4a', col: '#5a0b14' }); const ot = bomb()?.ot.length; news = { s: `${bName(s.id)}敲碎了，${ot ? '淘汰' : '这回合没分'}`, t: 0, bad: 1 }; }
@@ -108,7 +108,7 @@ function bombDom() {
   const ids = B.od.length ? [...B.od, ...M.pl.filter(x => !B.od.includes(x))] : M.pl, sig = M.id + ids.join(), box = $('bRow'); if (bSig !== sig) { bSig = sig; box.style.setProperty('--n', ids.length > 4 ? 3 : ids.length); box.style.setProperty('--m', ids.length); box.replaceChildren(...ids.map((id, i) => { const d = tag('div', null, 'bp'), k = document.createElement('canvas'), t = tag('div'); t.append(tag('span', bName(id)), tag('b'), tag('small')); d.append(k, t, tag('i', String(i + 1))); requestAnimationFrame(() => icon(k, (q, w, H) => { q.translate(w / 2, H * .62); q.scale(H / 110, H / 110); drawHead(q, info(id).ch); })); return d; })); }
   const nx = B.od.length ? B.od[(B.i + 1) % B.od.length] : '', hide = !!V.st;
   ids.forEach((id, i) => { const d = box.children[i], q = d.children[1].children, off = gone(id), dead = B.out.includes(id) && !hide, em = Net.players.get(id)?.p.be, e = id === me ? V.be : Array.isArray(em) ? em : [0, 0]; if (e[0] !== (V.se[id]?.n || 0)) V.se[id] = { n: e[0], t: Date.now() }; const talk = e[0] && SAY[e[1]] && Date.now() - V.se[id].t < 2200;
-    const cl = 'bp' + (id === h && B.ph !== 'end' ? ' on' : id === nx && B.ph === 'turn' ? ' nx' : '') + (off || dead || !B.od.includes(id) && B.od.length ? ' off' : '') + (id === me ? ' me' : ''), a = `${hide ? V.pt?.[id] ?? B.pt[id] : B.pt[id]}分`, rp = hide ? V.rp?.[id] ?? 0 : B.rp[id] || 0, z = off ? '已离开' : talk ? SAY[e[1]] : dead ? '淘汰' : B.ph === 'show' && B.nx === 'after' && !hide ? B.ev[1] === 'break' && B.ev[2] === id ? '炸了，0分' : `进账+${rp + BSAFE}` : rp ? `本回合+${rp}` : id === nx && B.ph === 'turn' ? '下一个' : `道具${B.pr[id].reduce((x, y) => x + y, 0)}`; if (d.className !== cl) d.className = cl; if (q[1].textContent !== a) q[1].textContent = a; if (q[2].textContent !== z) q[2].textContent = z; }); if (!hide) { V.pt = B.pt; V.rp = B.rp; }
+    const cl = 'bp' + (id === h && B.ph !== 'end' ? ' on' : id === nx && B.ph === 'turn' ? ' nx' : '') + (off || dead || !B.od.includes(id) && B.od.length ? ' off' : '') + (id === me ? ' me' : ''), a = `${hide ? V.pt?.[id] ?? B.pt[id] : B.pt[id]}分`, rp = hide ? V.rp?.[id] ?? 0 : B.rp[id] || 0, z = off ? '已离开' : talk ? SAY[e[1]] : dead ? '淘汰' : B.ph === 'show' && B.nx === 'after' && !hide ? B.ev[1] === 'up' && B.ev[2] !== id ? '这回合0分' : B.ev[1] === 'break' && B.ev[2] === id ? '炸了，0分' : `进账+${rp + BSAFE}` : rp ? `本回合+${rp}` : id === nx && B.ph === 'turn' ? '下一个' : `道具${B.pr[id].reduce((x, y) => x + y, 0)}`; if (d.className !== cl) d.className = cl; if (q[1].textContent !== a) q[1].textContent = a; if (q[2].textContent !== z) q[2].textContent = z; }); if (!hide) { V.pt = B.pt; V.rp = B.rp; }
   const up = bUp(B), br = Math.round((100 - up) * bBreak(B)), dn = 100 - up - br; $('bOdds').style.visibility = B.ph === 'turn' && !V.st ? '' : 'hidden'; [[up, '成功'], [dn, '退级'], [br, '碎']].forEach(([v, n], i) => { const e = $('bOdds').children[i], s = `${n}${v}%`; e.hidden = !v; e.style.flexGrow = Math.max(v, 16); e.style.flexBasis = '0'; if (e.textContent !== s) e.textContent = s; });
   [...$('bProps').children].forEach((b, k) => { const got = !!B.pr[me]?.[k], arm = my && ((k === 0 && B.lk) || (k === 1 && B.gd)); b.disabled = !my || !got || !!B.ot.length; b.className = arm ? 'arm' : got ? '' : 'used'; });
   $('bHit').disabled = !my; $('bHit').classList.toggle('go', my); setText('bHit', B.ph === 'end' ? '比赛结束' : my ? `敲！冲+${B.lv + 1}（${Math.ceil(B.tl)}）` : !inn ? '观战中' : V.st || B.ph !== 'turn' ? '……' : `等${bName(h)}敲（${Math.ceil(B.tl)}）`); $('bWork').hidden = !inn;
