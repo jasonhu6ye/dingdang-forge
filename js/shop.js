@@ -27,7 +27,8 @@ const STAFF = [
   { n: '喵掌柜', d: '精打细算，店员进货打8折', ch: 2, p: 350, w: 25, s: 2.4, top: 4, buy: 1 }, { n: '快手小蓝', d: '手速最快', ch: 4, p: 450, w: 35, s: 1.4, top: 4 }, { n: '炎师傅', d: '老师傅，能做高级装备', ch: 0, p: 800, w: 60, s: 1.9, top: 7, up: 5, el: 1 }
 ];
 const STOCK = [null, ['补一点', [2, 6, 2]], ['多备货', [5, 18, 7]]];   // 店员看到材料低于这个数就去买：胚子、铁矿、魔晶
-const STAFF_MAX = 3, TRAIN_MAX = 5, npcOf = who => /^npc\d$/.test(who) ? STAFF[who[3]] : null, trainCost = (k, lv) => Math.round(STAFF[k].p * .5 * lv ** 1.2 / 10) * 10;
+const STAFF_MAX = 3, TRAIN_MAX = 999, CLERKS = ['学徒', '熟手', '师傅', '大师', '宗师', '传奇'], rankOf = lv => CLERKS[Math.min(5, Math.floor(lv / 10))], topOf = (k, lv) => Math.min(12, STAFF[k].top + lv - 1), paceOf = (k, lv) => Math.max(.45, STAFF[k].s * .9 ** Math.min(4, lv - 1) * .97 ** Math.max(0, lv - 5)), extra = lv => Math.max(0, lv - 5);   // 5级以后每级：成功率+1%（最多+25%），交货收入+2%
+const npcOf = who => /^npc\d$/.test(who) ? STAFF[who[3]] : null, trainCost = (k, lv) => Math.round(STAFF[k].p * .5 * lv ** 1.2 / 10) * 10;
 const wages = S => S.staff.reduce((a, x) => a + STAFF[x.k].w, 0), atWork = (S, n) => n < 2 && !S.owe ? S.staff : [];
 const npcT = {}; let npcSeq = 1;
 function staffTick(S, dt) {   // 每个店员：挑单、打造或拿现成的、敲、附魔、交货
@@ -36,14 +37,14 @@ function staffTick(S, dt) {   // 每个店员：挑单、打造或拿现成的�
     if (S.th) { go('slap', 0); wait(1.1); continue; }
     const L = STOCK[S.stock], low = L ? [S.blank, S.ore, S.day > 1 ? S.gem : 99].findIndex((v, i) => v < L[1][i] && S.gold > cost$(S, who, i) + 20) : -1; if (low >= 0 && go('buy', low)) { S.log = [S.log[0] + 1, 'say', who, 6 + low]; wait(.7); continue; }
     const m = S.items.find(i => i.by === who), held = S.items.filter(i => i.by && i.by !== who), busy = o => S.staff.some(y => y !== x && y.o === o.id) || held.some(i => !npcOf(i.by) && (i.ord ? i.ord === o.id : !o.fix && i.t === o.t));
-    let o = S.orders.find(o => o.id === x.o); if (!o || (busy(o) && !(m && m.lv > 0))) { o = S.orders.filter(o => !busy(o) && o.lv <= K.top + x.lv - 1 && (o.max - o.pat > 3 || (m && fits(m, o))) && (!o.el || K.el)).sort((a, b) => (m && fits(m, b)) - (m && fits(m, a)) || a.pat - b.pat)[0]; x.o = o ? o.id : 0; }
+    let o = S.orders.find(o => o.id === x.o); if (!o || (busy(o) && !(m && m.lv > 0))) { o = S.orders.filter(o => !busy(o) && o.lv <= topOf(x.k, x.lv) && (o.max - o.pat > 3 || (m && fits(m, o))) && (!o.el || K.el)).sort((a, b) => (m && fits(m, b)) - (m && fits(m, a)) || a.pat - b.pat)[0]; x.o = o ? o.id : 0; }
     if (!o) { if (m) m.by = ''; wait(.8); continue; }
     if (fits(m, o)) { go('give', o.id); wait(1.4); continue; }
     if (o.fix ? !m || m.ord !== o.id : !m || m.ord || m.t !== o.t) {
       const f = S.items.filter(i => !i.by && (o.fix ? i.ord === o.id : !i.ord && i.t === o.t)).sort((a, b) => fits(b, o) - fits(a, o) || b.lv - a.lv)[0]; if (f) go('take', f.id); else if (o.fix) go('fix', o.id); else if (S.ore > 1) go('make', o.t); wait(1.4); continue;
     }
     if (m.lv >= o.lv && o.el) { go('ench', o.el); wait(1.2); continue; }
-    go('hit', m.id); wait(K.s * .9 ** (x.lv - 1));
+    go('hit', m.id); wait(paceOf(x.k, x.lv));
   }
 }
 // 职业技能，和 ROLES 一一对应，冷却45秒
@@ -51,6 +52,18 @@ const SKILLS = [['千锤百炼', '接下来4锤成功率+20%'], ['元素共鸣',
 // 每日挑战：打烊时三选一，也可以不选
 const CONS = [['赶时间', '客人耐心-20%，收入+25%'], ['高手局', '订单高2级，收入+40%'], ['脆铁', '碎裂率翻倍，收入+30%'], ['稳如山', '交满5单，自己不敲碎装备，拿奖金'], ['零差评', '没有一位客人生气，拿奖金'], ['精打细算', '白天不能买材料，收入+35%']];
 const conPay = [.25, .4, .3, 0, 0, .35], conPrize = S => 80 + 30 * S.day, con = (S, i) => S.con === i + 1;
+// 图纸：买到或探险捡到后，才会做、才有客人来要。[装备, 说明, 价格, 单价加成]，对应 WNAME 第9种起
+const BPS = [['骑士和卫兵要', 180, .2], ['猎人和游侠要', 220, .25], ['法师要', 320, .35], ['野蛮人要', 420, .4], ['死神也来下单', 560, .5], ['国王的军队要', 750, .65]], bp = (S, i) => S.bp >> i & 1, canMake = (S, t) => t < 9 || (t < 15 && !!bp(S, t - 9)), bpPay = t => t > 8 ? 1 + BPS[t - 9][2] : 1;
+const kinds = (S, only) => WNAME.map((_, i) => i).filter(i => canMake(S, i) && (!only || (only === 1) === !(i > 5 && i < 10))), oneOf = L => L[Math.floor(Math.random() * L.length)];   // only 1武器 2防具
+// 冒险队：打烊时把闲着的装备借出去，明天打烊回来。[地点, 怪, 要求等级, 开放天数, 金币, 铁矿, 魔晶, 藏品, 藏品效果]
+const PLACES = [['后山矿洞', '史莱姆', 2, 1, 40, 12, 2, '发光史莱姆', '每天早上送6铁矿'], ['迷雾森林', '蘑菇怪', 4, 3, 110, 6, 4, '精灵灯', '客人耐心+10%'], ['海盗湾', '章鱼船长', 6, 6, 240, 8, 6, '海神珍珠', '收入+6%'], ['火龙巢', '小火龙', 8, 10, 460, 10, 8, '龙鳞', '碎裂率-15%'], ['天空遗迹', '石巨人', 10, 15, 900, 15, 12, '星辰石', '成功率+3%']], TRIPS = 2;
+const tre = (S, i) => S.tre >> i & 1, tripOdds = (S, p, lv) => Math.max(5, Math.min(95, 60 + (lv - PLACES[p][2]) * 15)), lendable = S => [...S.items.filter(i => !i.ord), ...S.shelf].filter(i => i.lv > 0);
+// 宠物：可以都养，每次带一只出来，只有它有效果；每晚喂一次，最高10级
+const PETS = [['小黑猫', l => `自动抓小偷和扑火，每${(2.6 - .2 * l).toFixed(1)}秒一下`, 160], ['小火狐', l => `成功率+${1 + Math.ceil(l / 2)}%`, 260], ['胖仓鼠', l => `每${15 - l}秒捡1铁矿，偶尔有魔晶`, 200], ['小鹦鹉', l => `会哄客人，耐心+${4 + 2 * l}%`, 220], ['小飞龙', l => `升2级的机会+${2 + l}%`, 600]], PET_MAX = 10, petLv = (S, k) => S.pet === k + 1 ? S.pets[k] : 0, feedCost = l => 30 * l;
+// 店铺任务：每条5级，一级级领。st 是累计次数：0散客 1附魔单 2修理单 3贵客 4抓贼灭火 5大委托 6探险 7敲出的最高等级
+const JOBS = [['交出订单', S => S.served, [10, 30, 80, 160, 300], 60], ['卖给散客', S => S.st[0], [5, 15, 40, 80, 150], 50], ['交附魔订单', S => S.st[1], [3, 10, 25, 60, 120], 60], ['修好旧装备', S => S.st[2], [2, 6, 15, 30, 60], 60], ['招待贵客', S => S.st[3], [2, 6, 15, 35, 70], 70],
+  ['抓小偷或灭火', S => S.st[4], [1, 4, 10, 20, 40], 60], ['完成大委托', S => S.st[5], [1, 3, 6, 10, 16], 90], ['探险成功', S => S.st[6], [1, 4, 10, 20, 40], 70], ['敲出最高等级', S => S.st[7], [5, 7, 9, 11, 13], 80], ['店铺星级', S => stars(S), [1, 2, 3, 4, 5], 120]];
+const questPay = (i, k) => [JOBS[i][3] * (k + 1), k + 1], questReady = (S, i) => S.qs[i] < 5 && JOBS[i][1](S) >= JOBS[i][2][S.qs[i]];
 const STARS = ['路边小摊', '街角铁铺', '知名工坊', '百年名店', '皇家御用', '传说铁匠铺'], RIVALS = ['黑炉铁铺', '金牙商会', '飞天锤坊'];
 const SLOTS = 6, HEARTS = 5, CRYSTAL = 5;   // 从+5往上强化要用魔晶
 const PAY = [0, 46, 52, 60, 70, 84, 120, 165, 230, 320, 440, 600, 800, 1000];   // 各等级订单的基础价
@@ -76,41 +89,41 @@ const DIGS = ['', '铁矿3', '魔晶2', '金币', '胚子', '塌方', '宝箱'],
 const KEEP = 3, love = (S, ch) => Math.min(5, Math.floor(S.fav[ch] / KEEP));   // 熟客：同一位客人每交3单好感+1
 const has = (S, i) => S.rel.includes(i), today$ = S => DAYS[S.ev] || DAYS[0];
 const price = (S, i) => today$(S).half ? Math.ceil(GOODS[i].p / 2) : GOODS[i].p;
-const newShop = () => ({ day: 1, gold: 100, heart: HEARTS, blank: 3, ore: 12, gem: 3, up: UPS.map(() => 0), items: [], orders: [], left: 0, next: 0, night: false, over: false, earn: 0, lost: 0, served: 0, total: 0, nid: 1, boost: null, cd: {}, res: {}, ack: {}, log: [0], ev: 0, rel: [], pick: [], combo: 0, shelf: [], vis: 9, hi: [0, 0, 0, 0], fav: [0, 0, 0, 0, 0, 0], big: null, mer: null, th: null, pl: [-1, -1], goal: null, guard: 0, luck: 0, duo: null, dig: 0, cave: [], role: {}, art: [0, 0], thm: 0, own: 1, rv: null, deco: 0, staff: [], stock: 1, owe: 0, paid: 0, con: 0, offer: [], brk: 0, sv: 0 });
+const newShop = () => ({ day: 1, gold: 100, heart: HEARTS, blank: 3, ore: 12, gem: 3, up: UPS.map(() => 0), items: [], orders: [], left: 0, next: 0, night: false, over: false, earn: 0, lost: 0, served: 0, total: 0, nid: 1, boost: null, cd: {}, res: {}, ack: {}, log: [0], ev: 0, rel: [], pick: [], combo: 0, shelf: [], vis: 9, hi: [0, 0, 0, 0], fav: [0, 0, 0, 0, 0, 0], big: null, mer: null, th: null, pl: [-1, -1], goal: null, guard: 0, luck: 0, duo: null, dig: 0, cave: [], role: {}, art: [0, 0], thm: 0, own: 1, rv: null, deco: 0, staff: [], stock: 1, owe: 0, paid: 0, con: 0, offer: [], brk: 0, sv: 0, bp: 0, trips: [], rep: [], tre: 0, pet: 0, pets: PETS.map(() => 0), fed: 0, qs: JOBS.map(() => 0), st: [0, 0, 0, 0, 0, 0, 0, 0] });
 const slots = S => SLOTS + S.up[4], tables = S => 3 + S.up[5], roleOf = (S, who) => S.role[who] || 0;
 const artNeed = lv => 20 + 20 * lv, ART_MAX = 10;   // 镇店神器：献上装备攒经验，每级收入+3%、成功率+1%
 const stars = S => Math.min(5, Math.floor((S.up.reduce((a, b) => a + b, 0) + S.rel.length + S.hi.reduce((a, b) => a + b, 0) + S.art[0] + THEMES.filter((_, i) => i && S.own >> i & 1).length * 2 + DECO.filter((_, i) => deco(S, i)).length) / 12));
-const payAdd = (S, who) => (S.con ? conPay[S.con - 1] : 0) + .1 * S.up[2] + S.art[0] * .03 + stars(S) * .04 + (S.thm === 5 ? .12 : 0) + .03 * deco(S, 1) + .04 * deco(S, 5) + (roleOf(S, who) === 3 ? .12 : 0);
+const payAdd = (S, who) => (S.con ? conPay[S.con - 1] : 0) + .1 * S.up[2] + S.art[0] * .03 + stars(S) * .04 + (S.thm === 5 ? .12 : 0) + .03 * deco(S, 1) + .04 * deco(S, 5) + (roleOf(S, who) === 3 ? .12 : 0) + .06 * tre(S, 2) + .02 * extra(S.staff.find(x => 'npc' + x.k === who)?.lv || 0);
 const cost$ = (S, who, i) => Math.ceil(price(S, i) * (roleOf(S, who) === 4 ? .85 : 1) * (npcOf(who) && S.staff.some(x => STAFF[x.k].buy) ? .8 : 1));
 const SHELF = 3, spot = (S, sell) => S.shelf.filter(i => !i.sell === !sell), retail = lv => lv < 1 ? 15 : Math.round(PAY[Math.min(lv, 12)] * .7);   // 售卖货架和展示柜各3格（sell 1/0）；散客价是订单价的七成
 const sellFor = (S, lv, el) => Math.round(retail(lv) * (1 + (el ? .2 : 0) + .1 * S.up[2] + (has(S, 8) ? .3 : 0)));
 const fame = S => Math.min(40 + 10 * S.up[8], S.shelf.filter(i => !i.sell).reduce((a, i) => a + i.lv, 0));   // 展示的装备，每1级让订单收入+1%
-const shopRate = (S, lv, who) => Math.min(100, RATE[lv] + S.up[0] * 3 + (today$(S).cold || 0) + (S.boost && S.boost.by !== who ? 15 + 4 * S.up[6] : 0) + S.art[0] + (S.thm === 3 ? 3 : 0) + deco(S, 3) + (npcOf(who)?.up || 0) + (roleOf(S, who) === 1 ? 5 : 0) + (has(S, 18) && lv >= 7 ? 4 : 0) + (S.luck > 0 && !npcOf(who) ? 20 : 0) + (S.duo && S.duo.by !== who ? 12 + 5 * S.up[10] : 0));
-const shopBreak = (S, lv) => BREAK[lv] * (1 - .15 * S.up[3]) * (today$(S).soft ? .5 : 1) * (S.thm === 4 ? .85 : 1) * (con(S, 2) ? 2 : 1);
+const shopRate = (S, lv, who) => Math.min(100, RATE[lv] + S.up[0] * 3 + (today$(S).cold || 0) + (S.boost && S.boost.by !== who ? 15 + 4 * S.up[6] : 0) + S.art[0] + (S.thm === 3 ? 3 : 0) + deco(S, 3) + (npcOf(who)?.up || 0) + Math.min(25, extra(S.staff.find(x => 'npc' + x.k === who)?.lv || 0)) + 3 * tre(S, 4) + (petLv(S, 1) ? 1 + Math.ceil(petLv(S, 1) / 2) : 0) + (roleOf(S, who) === 1 ? 5 : 0) + (has(S, 18) && lv >= 7 ? 4 : 0) + (S.luck > 0 && !npcOf(who) ? 20 : 0) + (S.duo && S.duo.by !== who ? 12 + 5 * S.up[10] : 0));
+const shopBreak = (S, lv) => BREAK[lv] * (1 - .15 * S.up[3]) * (today$(S).soft ? .5 : 1) * (S.thm === 4 ? .85 : 1) * (tre(S, 3) ? .85 : 1) * (con(S, 2) ? 2 : 1);
 const hitCost = lv => lv < CRYSTAL ? 'ore' : 'gem';
 const upCost = (S, i) => Math.round(UPS[i].p * (S.up[i] + 1) ** 1.3 / 10) * 10;
 function openDay(S, n) {
   if (S.con < 0) S.con = 0;
-  S.night = false; S.pick = []; let e = 0; if (S.day > 1) do e = Math.floor(Math.random() * DAYS.length); while (e === S.ev); S.ev = e;
+  S.night = false; S.pick = []; S.rep = []; S.fed = 0; if (tre(S, 0)) S.ore += 6; let e = 0; if (S.day > 1) do e = Math.floor(Math.random() * DAYS.length); while (e === S.ev); S.ev = e;
   if (has(S, 1)) { S.ore += 10; S.gem += 2; } if (has(S, 4)) S.blank += 3; S.ore += 4 * S.up[12]; S.gem += 2 * S.up[13]; S.blank += S.up[14]; if (deco(S, 2)) S.gold += 30; if (has(S, 12)) S.gold += Math.min(150, Math.floor(S.gold * .08)); if (has(S, 13)) S.guard++;
   S.left = Math.min(26, 3 + S.day + Math.round((n - 1 + .15 * atWork(S, n).length) * 3)) + (today$(S).more || 0) + (has(S, 11) ? 2 : 0) + S.up[16]; S.next = 1.5; S.earn = S.lost = S.brk = S.sv = 0; S.offer = []; S.gold = Math.max(S.gold, 60);
   const R = k => Math.floor(Math.random() * k), D = S.day; S.mer = S.th = S.duo = S.big = S.rv = null;
   if (D % 5 === 0) S.rv = { who: R(RIVALS.length), all: S.left, sum: 0, goal: Math.round(S.left * PAY[Math.min(10, 1 + Math.round(D * .4))] * 1.35 / 10) * 10 };
-  if (D % 3 === 0) { const arm = R(2), ts = (arm ? [6, 7, 8] : [0, 1, 2, 3, 4, 5].sort(() => Math.random() - .5).slice(0, 3)), lv = Math.min(10, 2 + Math.floor(D / 2)), need = ts.map((t, i) => [t, Math.min(11, lv + (i === 2 ? 1 : 0)), 0]); S.big = { ch: R(6), who: R(BOSS.length), need, pay: Math.round(need.reduce((a, x) => a + PAY[x[1]], 0) * 1.7), left: 30 }; }
+  if (D % 3 === 0) { const arm = R(2), ts = kinds(S, arm ? 2 : 1).sort(() => Math.random() - .5).slice(0, 3), lv = Math.min(10, 2 + Math.floor(D / 2)), need = ts.map((t, i) => [t, Math.min(11, lv + (i === 2 ? 1 : 0)), 0]); S.big = { ch: R(6), who: R(BOSS.length), need, pay: Math.round(need.reduce((a, x) => a + PAY[x[1]], 0) * 1.7), left: 30 }; }
   const thief = D > 1 && S.thm !== 8 && (today$(S).thief || Math.random() < (S.hi[3] ? .25 : .5)); S.pl = [thief ? Math.floor(S.left / 2) : -1, D > 1 && !S.big && Math.random() < .75 ? Math.floor(S.left / 3) : -1];
   const k = R(4), g = [Math.max(2, Math.floor(S.left * .8)), Math.min(10, 3 + Math.ceil(D / 2)), Math.min(8, 3 + Math.floor(D / 3)), 1 + (D > 4 ? 1 : 0)][k]; S.goal = { k, n: g, got: 0, pay: 40 + D * 15 };
 }
 function goalUp(S, k, v, add) {   // 今日目标的进度，达成当场发奖
   const g = S.goal; if (!g || g.k !== k || g.got >= g.n) return; g.got = add ? g.got + v : Math.max(g.got, v); if (g.got >= g.n) { g.got = g.n; S.gold += g.pay; S.earn += g.pay; S.total += g.pay; S.log = [S.log[0] + 1, 'goal', g.k, g.pay]; }
 }
-const helpT = [0, 0, 0];
+const helpT = [0, 0, 0, 0, 0];
 function newOrder(S, n = 1) {
   const E = today$(S), top = Math.min(12, 2 + S.day), vip = S.day > 1 && Math.random() < .13 + (E.vip || 0) + (has(S, 17) ? .1 : 0) + .04 * S.up[15] + .04 * deco(S, 6); let lv = 1 + Math.floor(Math.random() ** Math.max(.6, 1.2 - S.day * .05) * top); if (vip) lv = Math.min(12, lv + 1);
   if (E.hard) lv = Math.min(12, lv + 1); if (con(S, 1)) lv = Math.min(12, lv + 2);
   const fix = S.day > 1 && !vip && lv > 2 && Math.random() < .2 ? 1 : 0, el = !fix && S.day > 1 && Math.random() < .35 ? 1 + Math.floor(Math.random() * 3) : 0;
   const kind = Math.random(), rush = !vip && !fix && S.day > 1 && kind < .13 ? 1 : 0, cnt = !vip && !fix && !rush && S.day > 2 && kind > .87 && lv < 7 ? 2 : 1;
-  const ch = Math.floor(Math.random() * 6), max = Math.round((55 + lv * 7) * Math.max(.24, 1.04 - .045 * S.day) * (1 - .1 * (n - 1)) / (1 + Math.max(0, S.day - 9) * .07 * (n > 1 ? 1.6 : .8)) * (1 + .15 * S.up[1] + (E.pat || 0) + (has(S, 3) ? .2 : 0) + love(S, ch) * .04) * (vip ? .85 : 1) * (rush ? .6 : 1) * (cnt > 1 ? 1.5 : 1) * (con(S, 0) ? .8 : 1) * (S.thm === 1 ? 1.1 : S.thm === 7 ? 1.15 : 1) * (1 + .05 * (deco(S, 0) + deco(S, 4))));
-  return { id: S.nid++, ch, t: E.wea ? Math.floor(Math.random() * 6) : E.arm ? 6 + Math.floor(Math.random() * 3) : Math.floor(Math.random() * 9), lv, el, fix, rush, cnt, from: fix ? Math.max(1, lv - 2 - Math.floor(Math.random() * 2)) : 0, pay: Math.round(PAY[lv] * (vip ? 2 : 1) * (el ? 1.3 : 1) * (fix ? .85 : 1) * (rush ? has(S, 14) ? 1.9 : 1.6 : 1) * (.92 + Math.random() * .16)), pat: max, max, vip: vip ? 1 : 0 };
+  const ch = Math.floor(Math.random() * 6), max = Math.round((55 + lv * 7) * Math.max(.24, 1.04 - .045 * S.day) * (1 - .1 * (n - 1)) / (1 + Math.max(0, S.day - 9) * .07 * (n > 1 ? 1.6 : .8)) * (1 + .15 * S.up[1] + (E.pat || 0) + (has(S, 3) ? .2 : 0) + love(S, ch) * .04) * (vip ? .85 : 1) * (rush ? .6 : 1) * (cnt > 1 ? 1.5 : 1) * (con(S, 0) ? .8 : 1) * (S.thm === 1 ? 1.1 : S.thm === 7 ? 1.15 : 1) * (1 + .05 * (deco(S, 0) + deco(S, 4))) * (1 + .1 * tre(S, 1) + (petLv(S, 3) ? .04 + .02 * petLv(S, 3) : 0))), t = oneOf(kinds(S, E.wea ? 1 : E.arm ? 2 : 0));
+  return { id: S.nid++, ch, t, lv, el, fix, rush, cnt, from: fix ? Math.max(1, lv - 2 - Math.floor(Math.random() * 2)) : 0, pay: Math.round(PAY[lv] * bpPay(t) * (vip ? 2 : 1) * (el ? 1.3 : 1) * (fix ? .85 : 1) * (rush ? has(S, 14) ? 1.9 : 1.6 : 1) * (.92 + Math.random() * .16)), pat: max, max, vip: vip ? 1 : 0 };
 }
 function shopTick(S, dt, n) {
   if (S.night || S.over) return; const crew$ = atWork(S, n), m = n + .06 * crew$.length; if (crew$.length) staffTick(S, dt);
@@ -119,6 +132,8 @@ function shopTick(S, dt, n) {
   if (S.duo && (S.duo.left -= dt) <= 0) S.duo = null;
   if (S.hi[0] && (helpT[0] += dt) > 7) { helpT[0] = 0; const i = S.items.find(i => !i.by && i.lv < 4); if (i && S.ore > 0) { S.ore--; i.lv++; S.log = [S.log[0] + 1, 'kid', i.t, i.lv]; } }
   if (S.hi[1] && (helpT[1] += dt) > 10) { helpT[1] = 0; if (++helpT[2] % 6) S.ore++; else S.gem++; }
+  if (petLv(S, 2) && (helpT[3] += dt) > 15 - petLv(S, 2)) { helpT[3] = 0; if (Math.random() < .2) S.gem++; else S.ore++; }
+  if (petLv(S, 0) && S.th && (helpT[4] += dt) > 2.6 - .2 * petLv(S, 0)) { helpT[4] = 0; shopAct(S, 'pet', 0, 'slap', 0, n); }
   if (S.mer && (S.mer.left -= dt) <= 0) S.mer = null;
   if (S.left === S.pl[1] && !S.mer) { S.pl[1] = -1; const k = Math.floor(Math.random() * (S.heart < HEARTS ? 5 : 4)); S.mer = { k, p: Math.round(WARES[k][2] * (1 + S.day * .05)), left: 30 }; S.log = [S.log[0] + 1, 'mer', k, 0]; }
   if (S.left === S.pl[0] && !S.th) { S.pl[0] = -1; const k = S.hi[3] ? 1 : today$(S).thief ? 0 : Math.random() < .4 ? 1 : 0; S.th = { hp: 5 + 3 * n, left: 11, k }; S.log = [S.log[0] + 1, k ? 'fire' : 'thief', 0, 0]; }
@@ -127,12 +142,16 @@ function shopTick(S, dt, n) {
   for (const o of S.orders.filter(o => o.pat <= 0)) { if (!(has(S, 6) && !S.lost)) S.heart--; S.lost++; S.combo = 0; S.log = [S.log[0] + 1, 'angry', o.ch, 0]; }
   S.orders = S.orders.filter(o => o.pat > 0); S.items = S.items.filter(i => !i.ord || S.orders.some(o => o.id === i.ord));   // 修理的客人走了，旧装备也带走
   const sale = S.shelf.filter(i => i.sell);
-  if (sale.length && (S.vis -= dt * (today$(S).walk ? 2 : 1) * (S.hi[3] ? 1.3 : 1) * (S.thm === 2 ? 1.3 : 1) * (1 + .15 * deco(S, 7))) <= 0) { const i = sale[Math.floor(Math.random() * sale.length)], pay = sellFor(S, i.lv, i.el); S.shelf = S.shelf.filter(x => x !== i); S.gold += pay; S.earn += pay; S.total += pay; S.vis = 10 + Math.random() * 9; S.log = [S.log[0] + 1, 'retail', i.t, pay]; goalUp(S, 3, 1, 1); }
+  if (sale.length && (S.vis -= dt * (today$(S).walk ? 2 : 1) * (S.hi[3] ? 1.3 : 1) * (S.thm === 2 ? 1.3 : 1) * (1 + .15 * deco(S, 7))) <= 0) { const i = sale[Math.floor(Math.random() * sale.length)], pay = sellFor(S, i.lv, i.el); S.shelf = S.shelf.filter(x => x !== i); S.gold += pay; S.earn += pay; S.total += pay; S.vis = 10 + Math.random() * 9; S.st[0]++; S.log = [S.log[0] + 1, 'retail', i.t, pay]; goalUp(S, 3, 1, 1); }
   if (S.heart <= 0) { S.heart = 0; S.over = true; return; }
   if (S.left > 0 && S.orders.length < tables(S) && (S.next -= dt) <= 0) { S.orders.push(newOrder(S, n)); S.left--; if (S.rv) S.rv.sum = Math.round(S.rv.goal * (1 - S.left / S.rv.all)); S.next = Math.max(5, 19 - S.day) / (1 + .7 * (m - 1)); }
   if (!S.left && !S.orders.length && S.big && S.big.need.some(x => !x[2])) S.big.left -= dt;
   if (!S.left && !S.orders.length && !S.th && (!S.big || S.big.left <= 0 || S.big.need.every(x => x[2]))) { S.night = true; S.owe = S.paid = 0; if (n < 2 && S.staff.length) { const w = wages(S); if (S.gold < w) S.owe = 1; else { S.gold -= w; S.paid = w; } }
     if ((con(S, 3) && !S.brk && S.sv > 4) || (con(S, 4) && !S.lost)) { const g = conPrize(S); S.gold += g; S.earn += g; S.total += g; S.con = -1; S.log = [S.log[0] + 1, 'conwin', 0, g]; } else S.con = 0; S.offer = CONS.map((_, i) => i).sort(() => Math.random() - .5).slice(0, 3);
+    S.rep = S.trips.map(x => {   // 冒险队回来：赢了带战利品，输了装备掉2级
+      const L = PLACES[x.p], ok = Math.random() * 100 < tripOdds(S, x.p, x.lv) ? 1 : 0; let g = 0, b = 0, z = 0; if (ok) { g = Math.round(L[4] * (.85 + Math.random() * .3)); S.gold += g; S.total += g; S.ore += L[5]; S.gem += L[6]; S.st[6]++; if (!tre(S, x.p) && Math.random() < .35) { S.tre |= 1 << x.p; z = 1; } const no = BPS.map((_, i) => i).filter(i => !bp(S, i)); if (no.length && Math.random() < .12 + .04 * x.p) { b = oneOf(no) + 1; S.bp |= 1 << b - 1; } }
+      const lv = ok ? x.lv : Math.max(0, x.lv - 2); let sold = 0; if (S.items.length < slots(S)) S.items.push({ id: S.nid++, t: x.t, lv, el: x.el, ord: 0, by: '' }); else if (spot(S, 1).length < SHELF) S.shelf.push({ id: S.nid++, t: x.t, lv, el: x.el, sell: 1 }); else { sold = retail(lv); S.gold += sold; } return [x.p, ok, g, b, z, x.t, lv, sold];
+    }); S.trips = [];
     S.dig = 3 + 2 * Math.min(4, n) + 2 * S.up[7] + (has(S, 16) ? 3 : 0); if (S.up[11]) S.heart = Math.min(HEARTS, S.heart + 1);
     if (S.rv) { const v = S.rv; if (S.earn >= v.goal) { const g = Math.round(v.goal * .5); S.gold += g; S.total += g; S.gem += 5; v.won = 1; S.log = [S.log[0] + 1, 'beat', v.who, g]; } else { S.heart = Math.max(1, S.heart - 1); S.log = [S.log[0] + 1, 'lose', v.who, 0]; } }
     S.cave = Array(CELLS).fill(0); S.boost = S.mer = S.duo = S.big = null; if (!S.lost) S.heart = Math.min(HEARTS, S.heart + 1);
@@ -154,19 +173,27 @@ function shopAct(S, who, seq, kind, arg, n) {
   if (kind === 'stock') { if (!(arg >= 0 && arg < STOCK.length)) return false; S.stock = arg | 0; return true; }
   if (kind === 'staff') { if (!S.night || !STAFF[arg] || S.staff.length >= STAFF_MAX || S.staff.some(x => x.k === arg) || S.gold < STAFF[arg].p) return false; S.gold -= STAFF[arg].p; S.staff.push({ k: arg, lv: 1, o: 0 }); log('staff', who, arg); return true; }
   if (kind === 'train') { const x = S.staff.find(x => x.k === arg); if (!S.night || !x || x.lv >= TRAIN_MAX || S.gold < trainCost(arg, x.lv)) return false; S.gold -= trainCost(arg, x.lv); x.lv++; return true; }
+  if (kind === 'bp') { if (!S.night || !BPS[arg] || bp(S, arg) || S.gold < BPS[arg][1]) return false; S.gold -= BPS[arg][1]; S.bp |= 1 << arg; log('bp', who, arg); return true; }
+  if (kind === 'trip') {   // arg = 装备id*10 + 地点
+    const p = arg % 10, L = PLACES[p], i = lendable(S).find(i => i.id === Math.floor(arg / 10)); if (!S.night || !L || S.day < L[3] || !i || S.trips.length >= TRIPS || S.trips.some(x => x.p === p)) return false;
+    S.items = S.items.filter(x => x !== i); S.shelf = S.shelf.filter(x => x !== i); S.trips.push({ p, t: i.t, lv: i.lv, el: i.el }); log('trip', who, p); return true;
+  }
+  if (kind === 'pet') { const own = S.pets[arg]; if (!S.night || !PETS[arg]) return false; if (!own) { if (S.gold < PETS[arg][2]) return false; S.gold -= PETS[arg][2]; S.pets[arg] = 1; } S.pet = own && S.pet === arg + 1 ? 0 : arg + 1; if (!own) log('pet', who, arg); return true; }
+  if (kind === 'feed') { const l = S.pets[arg]; if (!S.night || !l || l >= PET_MAX || S.fed || S.gold < feedCost(l)) return false; S.gold -= feedCost(l); S.pets[arg]++; S.fed = 1; return true; }
+  if (kind === 'quest') { if (!JOBS[arg] || !questReady(S, arg)) return false; const [g, m] = questPay(arg, S.qs[arg]); S.qs[arg]++; S.gold += g; S.total += g; S.gem += m; log('quest', who, g); return true; }
   if (kind === 'fire') { if (!S.night || !S.staff.some(x => x.k === arg)) return false; S.staff = S.staff.filter(x => x.k !== arg); return true; }
   if (kind === 'deco') { if (!S.night || !DECO[arg] || deco(S, arg) || S.gold < DECO[arg][2]) return false; S.gold -= DECO[arg][2]; S.deco |= 1 << arg; log('deco', who, arg); return true; }
   if (kind === 'say') { if (!(arg >= 0 && arg < 6)) return false; log('say', who, arg); return true; }
   if (kind === 'hire') { if (!S.night || !HELP[arg] || S.hi[arg] || S.gold < HELP[arg][2]) return false; S.gold -= HELP[arg][2]; S.hi[arg] = 1; log('hire', who, arg); return true; }
   if (kind === 'deal') {
     const m = S.mer; if (!m || arg !== m.k || S.gold < m.p || (m.k === 2 && S.items.length >= slots(S))) return false; S.gold -= m.p; S.mer = null;
-    if (m.k === 0) S.guard++; else if (m.k === 1) S.luck += 3; else if (m.k === 2) S.items.push({ id: S.nid++, t: S.orders.length && Math.random() < .5 ? S.orders[0].t : Math.floor(Math.random() * 9), lv: 4 + Math.floor(Math.random() * 3), el: Math.floor(Math.random() * 4), ord: 0, by: '' }); else if (m.k === 3) { S.blank += 2; S.ore += 10; S.gem += 3; } else S.heart = Math.min(HEARTS, S.heart + 1);
+    if (m.k === 0) S.guard++; else if (m.k === 1) S.luck += 3; else if (m.k === 2) S.items.push({ id: S.nid++, t: S.orders.length && Math.random() < .5 ? S.orders[0].t : oneOf(kinds(S)), lv: 4 + Math.floor(Math.random() * 3), el: Math.floor(Math.random() * 4), ord: 0, by: '' }); else if (m.k === 3) { S.blank += 2; S.ore += 10; S.gem += 3; } else S.heart = Math.min(HEARTS, S.heart + 1);
     log('deal', who, m.k); return true;
   }
-  if (kind === 'slap') { if (!S.th) return false; if (--S.th.hp <= 0) { const g = (40 + 10 * S.day) * (today$(S).thief ? 2 : 1), f = S.th.k; S.th = null; S.gold += g; S.earn += g; S.total += g; log(f ? 'doused' : 'caught', who, g); } return true; }
+  if (kind === 'slap') { if (!S.th) return false; if (--S.th.hp <= 0) { const g = (40 + 10 * S.day) * (today$(S).thief ? 2 : 1), f = S.th.k; S.th = null; S.st[4]++; S.gold += g; S.earn += g; S.total += g; log(f ? 'doused' : 'caught', who, g); } return true; }
   if (kind === 'gbig') {
     const x = S.big?.need[arg]; if (!x || x[2] || !mine || mine.ord || mine.t !== x[0] || mine.lv < x[1]) return false; x[2] = 1; S.items = S.items.filter(i => i !== mine);
-    if (S.big.need.every(x => x[2])) { const g = Math.round(S.big.pay * (1 + payAdd(S, who))); S.gold += g; S.earn += g; S.total += g; S.gem += 3; log('big', who, g); } else log('part', who, arg); return true;
+    if (S.big.need.every(x => x[2])) { S.st[5]++; const g = Math.round(S.big.pay * (1 + payAdd(S, who))); S.gold += g; S.earn += g; S.total += g; S.gem += 3; log('big', who, g); } else log('part', who, arg); return true;
   }
   if (kind === 'ench') { if (!mine || mine.ord || !ENCH[arg] || mine.el === arg || S.gem < enchCost(S, who) || S.night) return false; S.gem -= enchCost(S, who); mine.el = arg; log('ench', who, arg); return true; }
   if (kind === 'fix') { const o = S.orders.find(o => o.id === arg); if (!o || !o.fix || S.items.some(i => i.ord === o.id) || S.items.length >= slots(S)) return false; if (mine) mine.by = ''; S.items.push({ id: S.nid++, t: o.t, lv: o.from, el: 0, ord: o.id, by: who }); return true; }
@@ -178,7 +205,7 @@ function shopAct(S, who, seq, kind, arg, n) {
   if (kind === 'up') { if (!S.night || !UPS[arg] || S.up[arg] >= UPS[arg].m || S.gold < upCost(S, arg)) return false; S.gold -= upCost(S, arg); S.up[arg]++; return true; }
   if (kind === 'relic') { if (!S.night || !S.pick.includes(arg)) return false; S.rel.push(arg); S.pick = []; log('relic', who, arg); return true; }
   if (kind === 'next') { if (!S.night || arg !== S.day) return false; S.day++; openDay(S, n); return true; }
-  if (kind === 'make') { if (!(arg >= 0 && arg < 9) || S.blank < 1 || S.ore < 1 || S.items.length >= slots(S)) return false; S.blank--; S.ore--; if (mine) mine.by = ''; S.items.push({ id: S.nid++, t: arg | 0, lv: (has(S, 7) ? 2 : 0) + S.up[9], el: 0, ord: 0, by: who }); return true; }
+  if (kind === 'make') { if (!(arg >= 0 && canMake(S, arg | 0)) || S.blank < 1 || S.ore < 1 || S.items.length >= slots(S)) return false; S.blank--; S.ore--; if (mine) mine.by = ''; S.items.push({ id: S.nid++, t: arg | 0, lv: (has(S, 7) ? 2 : 0) + S.up[9], el: 0, ord: 0, by: who }); return true; }
   if (kind === 'take') { const i = S.items.find(i => i.id === arg); if (!i || (i.by && i.by !== who)) return false; if (mine) mine.by = ''; i.by = who; return true; }
   if (kind === 'hang' || kind === 'show') { const sell = kind === 'hang' ? 1 : 0; if (!mine || mine.ord || mine.id !== arg || spot(S, sell).length >= SHELF) return false; S.items = S.items.filter(i => i !== mine); S.shelf.push({ id: mine.id, t: mine.t, lv: mine.lv, el: mine.el, sell }); return true; }
   if (kind === 'flip') { const i = S.shelf.find(i => i.id === arg); if (!i || spot(S, !i.sell).length >= SHELF) return false; i.sell = i.sell ? 0 : 1; return true; }
@@ -188,13 +215,13 @@ function shopAct(S, who, seq, kind, arg, n) {
   if (kind === 'give') {
     const o = S.orders.find(o => o.id === arg); if (!o || !fits(mine, o)) return false;
     S.combo++; const pay = (has(S, 0) ? 15 : 0) + Math.round(o.pay * (1 + payAdd(S, who) + (o.el ? .12 * S.up[17] : 0) + (today$(S).pay || 0) + fame(S) / 100 + Math.min(.5, (S.combo - 1) * .05)) * (1 + .1 * (mine.lv - o.lv)) * (o.pat > o.max / 2 ? 1.2 : 1));
-    S.gold += pay; S.earn += pay; S.total += pay; S.served++; S.sv++; S.items = S.items.filter(i => i !== mine); if (o.cnt > 1) { o.cnt--; o.pat = Math.min(o.max, o.pat + o.max * .3); } else S.orders = S.orders.filter(x => x !== o); if (S.orders.length === 0) S.next = Math.min(S.next, 2.5); S.fav[o.ch]++; if (today$(S).bounty) S.ore += 2; log('sold', who, pay);
+    S.gold += pay; S.earn += pay; S.total += pay; S.served++; S.sv++; if (o.el) S.st[1]++; if (o.fix) S.st[2]++; if (o.vip) S.st[3]++; S.items = S.items.filter(i => i !== mine); if (o.cnt > 1) { o.cnt--; o.pat = Math.min(o.max, o.pat + o.max * .3); } else S.orders = S.orders.filter(x => x !== o); if (S.orders.length === 0) S.next = Math.min(S.next, 2.5); S.fav[o.ch]++; if (today$(S).bounty) S.ore += 2; log('sold', who, pay);
     if (S.fav[o.ch] % KEEP === 0 && S.fav[o.ch] <= KEEP * 5) { const g = (20 + 15 * love(S, o.ch)) * (has(S, 19) ? 2 : 1); S.gold += g; S.gem += 2; log('fav', o.ch, g); } goalUp(S, 0, 1, 1); goalUp(S, 2, S.combo); return true;
   }
   if (kind === 'hit') {
     const no = () => { S.res[who] = [seq, 'no', 0]; return false; }; if (!mine || mine.id !== arg || mine.lv >= 15) return no();
     const m = hitCost(mine.lv); if (S[m] < 1) return no(); if (Math.random() >= (has(S, 10) ? .2 : 0) + (S.thm === 6 ? .15 : 0)) S[m]--; const rate = shopRate(S, mine.lv, who), duo = S.duo && S.duo.by !== who; if (S.luck > 0 && !npcOf(who)) S.luck--; S.duo = duo ? null : { by: who, left: has(S, 15) ? 4 : 2.2 };
-    let r = 'up'; if (Math.random() * 100 < rate) { if (Math.random() < .06 + (today$(S).crit || 0) + (has(S, 2) ? .1 : 0) + .03 * S.up[18] + (S.thm === 9 ? .06 : 0) && mine.lv < 14) { r = 'crit'; mine.lv += 2; } else mine.lv++; goalUp(S, 1, mine.lv); }
+    let r = 'up'; if (Math.random() * 100 < rate) { if (Math.random() < .06 + (today$(S).crit || 0) + (has(S, 2) ? .1 : 0) + .03 * S.up[18] + (S.thm === 9 ? .06 : 0) + (petLv(S, 4) ? .02 + .01 * petLv(S, 4) : 0) && mine.lv < 14) { r = 'crit'; mine.lv += 2; } else mine.lv++; S.st[7] = Math.max(S.st[7], mine.lv); goalUp(S, 1, mine.lv); }
     else if (Math.random() < shopBreak(S, mine.lv)) { if (S.guard > 0) { S.guard--; r = 'save'; } else { r = 'break'; if (!npcOf(who)) S.brk++; if (has(S, 5)) { S.ore += 6; S.gem++; } if (mine.ord) { S.orders = S.orders.filter(o => o.id !== mine.ord); S.gold = Math.max(0, S.gold - 20); S.combo = 0; } if (mine.lv >= 4) log('broke', who, mine.lv); S.items = S.items.filter(i => i !== mine); } } else { r = 'down'; mine.lv = Math.max(0, mine.lv - 1); }
     S.res[who] = [seq, r, mine.lv, duo ? 1 : 0]; return true;
   }
@@ -205,18 +232,20 @@ const packShop = S => ({ ...S, next: Math.ceil(S.next), vis: Math.ceil(S.vis), b
 // 收到别人广播的店铺时逐项校验
 function readShop(o) {
   if (!o || typeof o !== 'object') return null; const S = newShop(), N = (v, a, b) => Math.min(b, Math.max(a, Math.floor(Number(v) || 0))), id = v => String(v ?? '').slice(0, 40), A = v => Array.isArray(v) ? v : [], obj = v => v && typeof v === 'object' ? Object.entries(v).slice(0, 16) : [];
-  for (const k of ['day', 'gold', 'blank', 'ore', 'gem', 'left', 'next', 'earn', 'lost', 'served', 'total', 'nid', 'combo', 'vis', 'guard', 'luck', 'dig', 'paid', 'brk', 'sv']) S[k] = N(o[k], 0, 1e8);
+  for (const k of ['day', 'gold', 'blank', 'ore', 'gem', 'left', 'next', 'earn', 'lost', 'served', 'total', 'nid', 'combo', 'vis', 'guard', 'luck', 'dig', 'paid', 'brk', 'sv', 'fed']) S[k] = N(o[k], 0, 1e8);
   S.heart = N(o.heart, 0, HEARTS); S.up = UPS.map((x, i) => N(o.up?.[i], 0, x.m)); S.art = [N(o.art?.[0], 0, ART_MAX), N(o.art?.[1], 0, 1e6)]; S.own = N(o.own, 0, 1023) | 1; S.thm = N(o.thm, 0, THEMES.length - 1); S.deco = N(o.deco, 0, 255); if (!(S.own >> S.thm & 1)) S.thm = 0; S.role = Object.fromEntries(obj(o.role).map(([k, v]) => [id(k), N(v, 0, 4)]));
   S.rv = o.rv ? { who: N(o.rv.who, 0, 2), all: N(o.rv.all, 1, 99), sum: N(o.rv.sum, 0, 1e6), goal: N(o.rv.goal, 1, 1e6), won: o.rv.won ? 1 : 0 } : null; S.ev = N(o.ev, 0, DAYS.length - 1); for (const k of ['rel', 'pick']) S[k] = [...new Set(A(o[k]).slice(0, 30).map(i => N(i, 0, RELICS.length - 1)))]; S.night = !!o.night; S.over = !!o.over;
   S.con = Math.max(-1, Math.min(CONS.length, Math.floor(Number(o.con) || 0))); S.offer = A(o.offer).slice(0, 3).map(i => N(i, 0, CONS.length - 1));
   S.staff = A(o.staff).slice(0, STAFF_MAX).map(x => ({ k: N(x?.k, 0, STAFF.length - 1), lv: N(x?.lv, 1, TRAIN_MAX), o: N(x?.o, 0, 1e8) })).filter((x, i, a) => a.findIndex(y => y.k === x.k) === i); S.owe = o.owe ? 1 : 0; S.stock = N(o.stock ?? 1, 0, 2);
+  S.bp = N(o.bp, 0, 63); S.tre = N(o.tre, 0, 31); S.pets = PETS.map((_, i) => N(o.pets?.[i], 0, PET_MAX)); S.pet = N(o.pet, 0, PETS.length); if (S.pet && !S.pets[S.pet - 1]) S.pet = 0; S.qs = JOBS.map((_, i) => N(o.qs?.[i], 0, 5)); S.st = S.st.map((_, i) => N(o.st?.[i], 0, 1e6));
+  S.trips = A(o.trips).slice(0, TRIPS).map(x => ({ p: N(x?.p, 0, 4), t: N(x?.t, 0, 14), lv: N(x?.lv, 0, 15), el: N(x?.el, 0, 3) })); S.rep = A(o.rep).slice(0, TRIPS).map(x => [N(x?.[0], 0, 4), x?.[1] ? 1 : 0, N(x?.[2], 0, 1e5), N(x?.[3], 0, 6), x?.[4] ? 1 : 0, N(x?.[5], 0, 14), N(x?.[6], 0, 15), N(x?.[7], 0, 1e5)]);
   S.cave = A(o.cave).slice(0, CELLS).map(i => N(i, 0, 6)); S.hi = [0, 1, 2, 3].map(i => o.hi?.[i] ? 1 : 0); S.fav = [0, 1, 2, 3, 4, 5].map(i => N(o.fav?.[i], 0, 1e6)); S.pl = [0, 1].map(i => N(o.pl?.[i] ?? -1, -1, 99));
-  S.big = o.big ? { ch: N(o.big.ch, 0, 5), who: N(o.big.who, 0, BOSS.length - 1), need: A(o.big.need).slice(0, 3).map(x => [N(x?.[0], 0, 8), N(x?.[1], 1, 15), x?.[2] ? 1 : 0]), pay: N(o.big.pay, 0, 1e6), left: N(o.big.left, 0, 99) } : null;
+  S.big = o.big ? { ch: N(o.big.ch, 0, 5), who: N(o.big.who, 0, BOSS.length - 1), need: A(o.big.need).slice(0, 3).map(x => [N(x?.[0], 0, 14), N(x?.[1], 1, 15), x?.[2] ? 1 : 0]), pay: N(o.big.pay, 0, 1e6), left: N(o.big.left, 0, 99) } : null;
   S.mer = o.mer ? { k: N(o.mer.k, 0, WARES.length - 1), p: N(o.mer.p, 0, 1e5), left: N(o.mer.left, 0, 99) } : null; S.th = o.th ? { hp: N(o.th.hp, 0, 99), left: N(o.th.left, 0, 99), k: o.th.k ? 1 : 0 } : null;
   S.goal = o.goal ? { k: N(o.goal.k, 0, 3), n: N(o.goal.n, 1, 99), got: N(o.goal.got, 0, 99), pay: N(o.goal.pay, 0, 1e5) } : null; S.duo = o.duo ? { by: id(o.duo.by), left: N(o.duo.left, 0, 9) } : null;
-  S.items = A(o.items).slice(0, SLOTS + 2).map(i => ({ id: N(i?.id, 0, 1e8), t: N(i?.t, 0, 8), lv: N(i?.lv, 0, 15), el: N(i?.el, 0, 3), ord: N(i?.ord, 0, 1e8), by: id(i?.by) }));
-  S.shelf = A(o.shelf).slice(0, SHELF * 2).map(i => ({ id: N(i?.id, 0, 1e8), t: N(i?.t, 0, 8), lv: N(i?.lv, 0, 15), el: N(i?.el, 0, 3), sell: i?.sell ? 1 : 0 }));
-  S.orders = A(o.orders).slice(0, 4).map(i => ({ id: N(i?.id, 0, 1e8), ch: N(i?.ch, 0, 5), t: N(i?.t, 0, 8), lv: N(i?.lv, 1, 15), el: N(i?.el, 0, 3), fix: i?.fix ? 1 : 0, rush: i?.rush ? 1 : 0, cnt: N(i?.cnt, 1, 2), from: N(i?.from, 0, 15), pay: N(i?.pay, 0, 1e6), pat: N(i?.pat, 0, 999), max: N(i?.max, 1, 999), vip: i?.vip ? 1 : 0 }));
+  S.items = A(o.items).slice(0, SLOTS + 2).map(i => ({ id: N(i?.id, 0, 1e8), t: N(i?.t, 0, 14), lv: N(i?.lv, 0, 15), el: N(i?.el, 0, 3), ord: N(i?.ord, 0, 1e8), by: id(i?.by) }));
+  S.shelf = A(o.shelf).slice(0, SHELF * 2).map(i => ({ id: N(i?.id, 0, 1e8), t: N(i?.t, 0, 14), lv: N(i?.lv, 0, 15), el: N(i?.el, 0, 3), sell: i?.sell ? 1 : 0 }));
+  S.orders = A(o.orders).slice(0, 4).map(i => ({ id: N(i?.id, 0, 1e8), ch: N(i?.ch, 0, 5), t: N(i?.t, 0, 14), lv: N(i?.lv, 1, 15), el: N(i?.el, 0, 3), fix: i?.fix ? 1 : 0, rush: i?.rush ? 1 : 0, cnt: N(i?.cnt, 1, 2), from: N(i?.from, 0, 15), pay: N(i?.pay, 0, 1e6), pat: N(i?.pat, 0, 999), max: N(i?.max, 1, 999), vip: i?.vip ? 1 : 0 }));
   S.boost = o.boost ? { by: id(o.boost.by), left: N(o.boost.left, 0, 20) } : null; S.cd = Object.fromEntries(obj(o.cd).map(([k, v]) => [id(k), N(v, 0, 60)])); S.ack = Object.fromEntries(obj(o.ack).map(([k, v]) => [id(k), N(v, 0, 1e9)]));
   S.res = Object.fromEntries(obj(o.res).map(([k, v]) => [id(k), [N(v?.[0], 0, 1e9), id(v?.[1]), N(v?.[2], 0, 15), v?.[3] ? 1 : 0]])); S.log = [N(o.log?.[0], 0, 1e8), id(o.log?.[1]), typeof o.log?.[2] === 'string' ? id(o.log[2]) : N(o.log?.[2], 0, 20), N(o.log?.[3], 0, 1e7)]; return S;
 }

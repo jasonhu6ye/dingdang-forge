@@ -28,7 +28,7 @@ class Store {
 // 展品栏：强化等级最高的三件（同一件只算一次，按它到过的最高等级；之后碎了也保留）
 const Gallery = new Store('gallery', o => {
   const m = new Map();
-  for (const x of Array.isArray(o.items) ? o.items : []) { const q = { id: String(x?.id ?? '').slice(0, 40), t: num(x?.t, 8), lv: num(x?.lv, 15), at: num(x?.at, 1e15) }; if (!q.id || q.lv < 1) continue; const p = m.get(q.id); if (!p || q.lv > p.lv) m.set(q.id, q); }
+  for (const x of Array.isArray(o.items) ? o.items : []) { const q = { id: String(x?.id ?? '').slice(0, 40), t: num(x?.t, 14), lv: num(x?.lv, 15), at: num(x?.at, 1e15) }; if (!q.id || q.lv < 1) continue; const p = m.get(q.id); if (!p || q.lv > p.lv) m.set(q.id, q); }
   return { items: [...m.values()].sort((a, b) => b.lv - a.lv || a.at - b.at || (a.id < b.id ? -1 : 1)).slice(0, 3) };
 }, (a, b) => ({ items: [...a.items, ...b.items] }));
 // 档案：数字只增不减，合并时取大；每日任务按日期，日期新的为准

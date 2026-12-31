@@ -23,7 +23,7 @@ const ELEMS = [
   { n: '神器', c: '#ff6b4a', d: '#d11f3a', glow: '#ffb03a' }
 ];
 const tierOf = lv => lv < 1 ? 0 : Math.min(5, 1 + Math.floor((lv - 1) / 3));
-const WNAME = ['大剑', '巨锤', '长枪', '双刀', '神弩', '铁锅', '头盔', '铠甲', '战靴'];   // 后三种是防具，只在合伙开店里出现
+const WNAME = ['大剑', '巨锤', '长枪', '双刀', '神弩', '铁锅', '头盔', '铠甲', '战靴', '盾牌', '弯弓', '法杖', '战斧', '镰刀', '战旗'];   // 第7种起只在合伙开店里出现，盾牌起要先有图纸
 
 function shape(c, fill, lw, path) {
   c.beginPath(); path(c);
@@ -91,7 +91,45 @@ function drawArmor(c, i, el, heat = 0) {
     shape(c, col, 5, k => { k.moveTo(x, -26); k.lineTo(x + 20, -26); k.lineTo(x + 21, 4); k.quadraticCurveTo(x + 38, 8, x + 35, 24); k.lineTo(x, 24); k.closePath(); }); box(c, '#ffcf3f', 3.5, x - 2, -30, 24, 10, 4);
   }
 }
+// 图纸装备：盾牌、弯弓、法杖、战斧、镰刀、战旗
+function drawExtra(c, i, el, heat = 0) {
+  const E = ELEMS[el] || ELEMS[0], col = heat ? `color-mix(in srgb, #ff7a2c ${Math.round(heat * 100)}%, ${E.c})` : E.c, wood = '#a5673a', pole = (x, w) => box(c, wood, 4.5, x, -4.5, w, 9, 4);
+  if (i === 0) { shape(c, col, 5, k => { k.moveTo(6, -30); k.quadraticCurveTo(42, -44, 78, -30); k.quadraticCurveTo(82, 18, 42, 42); k.quadraticCurveTo(2, 18, 6, -30); k.closePath(); }); shape(c, E.d, 3, k => { k.moveTo(17, -21); k.quadraticCurveTo(42, -31, 67, -21); k.quadraticCurveTo(68, 12, 42, 29); k.quadraticCurveTo(16, 12, 17, -21); k.closePath(); }); burst(c, 42, -2, 15, '', '#ffcf3f'); }
+  else if (i === 1) { c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(18, -40); c.lineTo(18, 40); c.stroke(); shape(c, col, 5, k => { k.moveTo(12, -42); k.bezierCurveTo(66, -40, 66, 40, 12, 42); k.lineTo(20, 32); k.bezierCurveTo(48, 28, 48, -28, 20, -32); k.closePath(); }); box(c, wood, 4, 44, -11, 13, 22, 5); box(c, wood, 3, 4, -2.5, 74, 5, 2); poly(c, E.d, 4, [[76, -10], [96, 0], [76, 10]]); }
+  else if (i === 2) { pole(-14, 84); for (const v of [-1, 1]) shape(c, '#ffcf3f', 4, k => { k.moveTo(60, v * 4); k.quadraticCurveTo(66, v * 27, 92, v * 22); k.quadraticCurveTo(76, v * 16, 74, v * 3); k.closePath(); }); ell(c, col, 5, 82, 0, 15, 15); ell(c, '#fff', 0, 77, -5, 4.5, 3.5); }
+  else if (i === 3) { pole(-12, 96); for (const v of [-1, 1]) shape(c, col, 5, k => { k.moveTo(58, v * 5); k.lineTo(48, v * 34); k.quadraticCurveTo(68, v * 44, 90, v * 34); k.lineTo(78, v * 5); k.closePath(); }); box(c, '#ffcf3f', 4, 58, -8, 20, 16, 4); }
+  else if (i === 4) { pole(-14, 96); shape(c, col, 5, k => { k.moveTo(70, -8); k.lineTo(88, -6); k.bezierCurveTo(92, 22, 66, 46, 22, 44); k.bezierCurveTo(50, 36, 66, 20, 70, -8); k.closePath(); }); ell(c, '#ffcf3f', 4, 80, -2, 8, 8); }
+  else { pole(-14, 108); shape(c, col, 5, k => { k.moveTo(34, 5); k.lineTo(88, 5); k.lineTo(88, 46); k.lineTo(61, 34); k.lineTo(34, 46); k.closePath(); }); burst(c, 61, 19, 8, '', '#ffcf3f'); ell(c, '#ffcf3f', 4, 96, 0, 7, 7); }
+}
+// 店里的宠物：k 种类，脚底在原点
+function drawPet(c, k, t = 0) {
+  const [body, belly, ear] = [['#4a4258', '#8b80a0', '#ff9db5'], ['#ff7a2c', '#fff0d8', '#5a2a18'], ['#e8b06a', '#fff4e0', '#ff9db5'], ['#2fb56a', '#ffe04a', '#e8372c'], ['#5b8cff', '#d9ecff', '#ffcf3f']][k], w = Math.sin(t * 6) * 3, hop = Math.abs(Math.sin(t * 5)) * 3;
+  c.save(); c.translate(0, -hop);
+  if (k === 0) { c.strokeStyle = INK; c.lineWidth = 11; c.lineCap = 'round'; const p = () => { c.beginPath(); c.moveTo(-14, -10); c.quadraticCurveTo(-34, -14, -28 + w, -36); c.stroke(); }; p(); c.strokeStyle = body; c.lineWidth = 5; p(); }
+  if (k === 1) { shape(c, body, 3.5, q => { q.moveTo(-12, -8); q.bezierCurveTo(-46, -6, -44, -44 + w, -26, -46 + w); q.bezierCurveTo(-28, -30, -16, -24, -12, -8); q.closePath(); }); ell(c, belly, 0, -29, -39 + w, 5, 6); }
+  if (k === 3) poly(c, '#3b5bdb', 3.5, [[-10, -14], [-36, -6 + w], [-32, -20 + w], [-12, -24]]);
+  if (k === 4) { for (const s of [-1, 1]) poly(c, ear, 3.5, [[s * 10, -24], [s * 36, -44 + w * 2], [s * 32, -24 + w], [s * 14, -14]]); shape(c, body, 3.5, q => { q.moveTo(-10, -10); q.quadraticCurveTo(-30, -2, -36, -16); q.quadraticCurveTo(-24, -14, -12, -22); q.closePath(); }); }
+  ell(c, body, 3.5, 0, -13, 17, 14); ell(c, belly, 0, 1, -10, 10, 9); for (const x of [-9, 9]) ell(c, body, 3, x, -1.5, 6, 4);
+  if (k < 2) for (const s of [-1, 1]) { poly(c, body, 3.5, [[s * 5, -48], [s * 19, -60], [s * 20, -40]]); poly(c, ear, 0, [[s * 10, -48], [s * 17, -55], [s * 17, -44]]); }
+  if (k === 2) for (const s of [-1, 1]) { ell(c, body, 3.5, s * 14, -50, 7, 7); ell(c, ear, 0, s * 14, -50, 3.5, 3.5); }
+  if (k === 3) for (const x of [-5, 0, 5]) ell(c, ear, 2.5, x, -56, 3.5, 7, x * .06);
+  if (k === 4) for (const s of [-1, 1]) poly(c, ear, 3, [[s * 5, -50], [s * 14, -64], [s * 15, -46]]);
+  ell(c, body, 3.5, 0, -36, 21, 17); if (k === 1 || k === 2) ell(c, belly, 0, 0, -29, 14, 8);
+  for (const s of [-1, 1]) { ell(c, INK, 0, s * 8, -37, 3.2, 4.4); ell(c, '#fff', 0, s * 8 - 1, -39, 1.3, 1.6); ell(c, '#ff9db5', 0, s * 14, -30, 3.4, 2.2); }
+  if (k === 3) poly(c, '#ffb52e', 2.5, [[-5, -33], [5, -33], [0, -24]]); else { ell(c, INK, 0, 0, -31, 2.4, 1.8); c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.arc(-3, -29, 3, 0, Math.PI); c.arc(3, -29, 3, Math.PI, 0, true); c.stroke(); } if (k === 2) box(c, '#fff', 1.8, -3, -27, 6, 6, 1);
+  c.restore();
+}
+// 探险地点的怪：中心在原点，半径约30
+function drawFoe(c, k) {
+  if (k === 0) { shape(c, '#7ed95c', 4, q => { q.moveTo(-28, 22); q.bezierCurveTo(-34, -30, 34, -30, 28, 22); q.closePath(); }); ell(c, '#d8ffbf', 0, -11, -9, 6, 4, -.5); }
+  if (k === 1) { box(c, '#f3dcc0', 4, -13, -4, 26, 28, 10); shape(c, '#c56bd9', 4, q => { q.moveTo(-31, 2); q.bezierCurveTo(-30, -38, 30, -38, 31, 2); q.closePath(); }); for (const [x, y] of [[-14, -11], [5, -20], [17, -7]]) ell(c, '#fff', 0, x, y, 5, 4); }
+  if (k === 2) { for (const x of [-23, -9, 9, 23]) ell(c, '#ff6a5a', 3.5, x, 19, 7, 9); ell(c, '#ff6a5a', 4, 0, -3, 25, 23); poly(c, '#2b1a2e', 3, [[-25, -13], [0, -35], [25, -13]]); ell(c, '#fff', 0, 0, -20, 4.5, 4); }
+  if (k === 3) { for (const s of [-1, 1]) poly(c, '#ffcf3f', 3.5, [[s * 8, -16], [s * 25, -33], [s * 23, -7]]); ell(c, '#e8372c', 4, 0, 0, 26, 23); ell(c, '#ffb08a', 3, 0, 12, 15, 9); for (const s of [-1, 1]) ell(c, INK, 0, s * 5, 10, 2, 2.6); }
+  if (k === 4) { box(c, '#8fa3c8', 4, -26, -25, 52, 48, 9); box(c, '#5fe0d0', 3, -9, -21, 18, 7, 3); for (const s of [-1, 1]) box(c, '#6d80a6', 3.5, s * 29 - 6, -5, 12, 20, 4); }
+  const y = k === 1 ? 7 : k === 3 ? -7 : -1; for (const s of [-1, 1]) { ell(c, '#fff', 2.5, s * 8, y, 5.5, 6.5); ell(c, INK, 0, s * 7, y + 1, 2.6, 3.4); }
+}
 function drawWeapon(c, type, el = 0, heat = 0) {
+  if (type > 8) return drawExtra(c, type - 9, el, heat);
   if (type > 5) { c.save(); c.translate(42, 0); c.scale(.95, .95); drawArmor(c, type - 6, el, heat); c.restore(); return; }
   const E = ELEMS[el] || ELEMS[0], L = 4.5;
   const hot = heat > 0 ? `color-mix(in srgb, ${heat > .7 ? '#ffe27a' : '#ff6a2c'} ${Math.round(heat * 100)}%, ${E.c})` : E.c;
