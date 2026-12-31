@@ -384,14 +384,15 @@ function drawWait() {
     text(c, n.nm, x, y + 20, 16, id === Net.me ? '#ffd23f' : '#fff', { max: w - 6 }); if (id === Net.auth) text(c, '房主', x, y - 122 * s, 15, '#fff', { ink: '#e8372c' });
   }
 }
+let decor = null;   // 合伙开店的店铺装修，其他模式为空
 function workshop() {
-  c.fillStyle = '#54305a'; c.fillRect(0, 0, VW, VH); c.strokeStyle = '#432449'; c.lineWidth = 4;
+  c.fillStyle = decor?.w || '#54305a'; c.fillRect(0, 0, VW, VH); c.strokeStyle = decor?.l || '#432449'; c.lineWidth = 4;
   for (let y = 0, r = 0; y < VH; y += 38, r++) { c.beginPath(); c.moveTo(0, y); c.lineTo(VW, y); for (let x = r % 2 * 45; x < VW + 90; x += 90) { c.moveTo(x, y); c.lineTo(x, y + 38); } c.stroke(); }
 }
 function furnace(S, boost = 1) {
   const u = S.u, y = S.y;
   // 炉子
-  const fy = y + 88 * u; c.fillStyle = '#2f1836'; c.fillRect(-20, fy - 8, VW + 40, VH); c.fillStyle = '#7b4a4f'; c.fillRect(-20, fy - 12, VW + 40, 12);
+  const fy = y + 88 * u; c.fillStyle = decor?.f || '#2f1836'; c.fillRect(-20, fy - 8, VW + 40, VH); c.fillStyle = decor?.e || '#7b4a4f'; c.fillRect(-20, fy - 12, VW + 40, 12); decor?.draw?.();
   c.save(); c.translate(S.x + 118 * u, fy - 10); c.scale(u, u); glow(0, -60, 210, 'rgba(255,150,40,.5)');
   box(c, '#8d8196', 5, -20, -232, 46, 110, 6); shape(c, '#a99bb0', 5, k => { k.moveTo(-62, 0); k.lineTo(-62, -84); k.quadraticCurveTo(-58, -146, 2, -146); k.quadraticCurveTo(64, -146, 66, -84); k.lineTo(66, 0); k.closePath(); });
   for (const [a, b] of [[-50, -100], [30, -118], [44, -60], [-54, -44], [-14, -134]]) box(c, '#8d8196', 0, a, b, 18, 10, 4);

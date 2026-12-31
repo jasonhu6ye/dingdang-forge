@@ -7,12 +7,12 @@ const savedShop = () => { try { const s = JSON.parse(Shop.v.s || 'null'); return
 const setSaved = s => Shop.set({ at: Math.max(Date.now(), Shop.v.at + 1), s: s ? JSON.stringify(s) : '' });
 
 function startCoop(cont) {
-  const old = cont && savedShop(); SH = old || newShop(); SH.items = SH.items.filter(i => !i.ord); SH.items.forEach(i => i.by = ''); Object.assign(SH, { boost: null, cd: {}, res: {}, ack: {}, orders: [] }); helpT.fill(0); openDay(SH, crew());
+  const old = cont && savedShop(); SH = old || newShop(); SH.items = SH.items.filter(i => !i.ord); SH.items.forEach(i => i.by = ''); Object.assign(SH, { boost: null, cd: {}, res: {}, ack: {}, orders: [], role: {} }); helpT.fill(0); openDay(SH, crew());
   const gf = Math.min(5, Profile.v.giftIn - Profile.v.giftUse); if (gf > 0) { SH.ore += gf * 5; SH.gem += gf; Profile.set({ giftUse: Profile.v.giftUse + gf }); setTimeout(() => toast(`拆了${gf}个好友礼包：铁矿+${gf * 5}，魔晶+${gf}`), 2600); }
   Net.M = { ...Net.M, id: 1 + rnd(1e6), ph: 'coop', pl: [], res: null, left: 0, tw: 0, shop: packShop(SH) }; onM(Net.M);
 }
 function enterCoop() {   // onM 切到开店时调用
-  C = { a: [], strike: null, face: 'ok', faceT: 0, shake: 0, id: Net.M.id, day: 0, m: {}, say: {} }; F = null; coopSig = {}; logSeen = shop()?.log[0] || 0; parts.length = pops.length = floats.length = 0; $('mk').hidden = $('cSays').hidden = true; show('coop'); Sfx.play('go'); coopDom();
+  C = { ntab: 0, a: [], strike: null, face: 'ok', faceT: 0, shake: 0, id: Net.M.id, day: 0, m: {}, say: {} }; F = null; coopSig = {}; logSeen = shop()?.log[0] || 0; parts.length = pops.length = floats.length = 0; $('mk').hidden = $('cSays').hidden = true; show('coop'); Sfx.play('go'); coopDom();
 }
 function act(kind, arg) {
   if (!C) return 0; const seq = ++aSeq;
@@ -20,7 +20,8 @@ function act(kind, arg) {
   else { C.a = [...C.a, [seq, kind, arg, C.id]].slice(-8); push(); }
   return seq;
 }
-function pubShop() { Net.M = { ...Net.M, shop: packShop(SH) }; push(); coopDom(); }
+const saveNight = () => setSaved({ ...packShop(SH), day: SH.day + 1 });
+function pubShop() { if (SH.night && !SH.over) saveNight(); Net.M = { ...Net.M, shop: packShop(SH) }; push(); coopDom(); }
 function hostActs() {   // 房主处理大家发来的动作
   if (!Net.host || !isCoop()) return; if (!SH) SH = readShop(Net.M.shop); let any = false;
   for (const p of people()) {
@@ -33,8 +34,8 @@ let shopNight = false;
 function coopTick(dt) {   // 每0.2秒
   if (Net.host) {
     if (!SH) SH = readShop(Net.M.shop); const live = new Set(people().map(p => p.id));
-    for (const i of SH.items) if (i.by && !live.has(i.by)) i.by = ''; for (const k of ['res', 'ack']) for (const id in SH[k]) if (!live.has(id)) delete SH[k][id];
-    hostActs(); shopTick(SH, dt, crew()); if (SH.night && !shopNight) setSaved({ ...packShop(SH), day: SH.day + 1 }); if (SH.over) setSaved(null); shopNight = SH.night; Net.M = { ...Net.M, shop: packShop(SH) };
+    for (const i of SH.items) if (i.by && !live.has(i.by)) i.by = ''; for (const k of ['res', 'ack', 'role']) for (const id in SH[k]) if (!live.has(id)) delete SH[k][id];
+    hostActs(); shopTick(SH, dt, crew()); if (SH.night && !shopNight) saveNight(); if (SH.over) setSaved(null); shopNight = SH.night; Net.M = { ...Net.M, shop: packShop(SH) };
   }
   coopDom();
 }
@@ -45,14 +46,16 @@ const badge = (b, i) => { if (i.el) { const x = tag('s', ENCH[i.el][0]); x.style
 const once = (k, v, fn) => { const s = JSON.stringify(v); if (coopSig[k] !== s) { coopSig[k] = s; fn(); } };
 function coopDom() {
   const S = shop(); if (!S || screen !== 'coop' || !C) return; const m = myItem(), hold = C.strike;
-  setText('cDay', `第${S.day}天`); setText('cGold', String(S.gold)); setText('cEv', S.night ? '打烊了' : today$(S).n + (S.combo > 1 ? `，连单${S.combo}` : '')); const G = S.goal; C.goal = !G || S.night ? '' : `今日目标：${GOALS[G.k].replace('N', G.n)} ${G.got >= G.n ? '已达成' : `${G.got}/${G.n}，奖${G.pay}金币`}`; setText('cHeart', '♥'.repeat(S.heart) + '♡'.repeat(HEARTS - S.heart)); $('cHeart').setAttribute('aria-label', `口碑${S.heart}`);
-  once('orders', [S.orders.map(o => [o.id, love(S, o.ch)]), S.left > 0], () => $('orders').replaceChildren(...[0, 1, 2].map(i => {
-    const o = S.orders[i]; if (!o) return tag('div', S.left > 0 ? '等客人' : '空位', 'od no'); const b = btn(null, 'od', () => give(o.id)), k = document.createElement('canvas'), pay = tag('span', String(o.pay), 'coin'), bar = tag('div', null, 'bar'); bar.append(tag('i')); b.append(k, tag('span', `${o.el ? ENCH[o.el][0] : ''}${WNAME[o.t]}${o.fix ? `+${o.from}→` : ''}+${o.lv}`), pay, bar); if (o.el) { const x = tag('s', ENCH[o.el][0]); x.style.background = ENCH[o.el][1]; b.append(x); } if (o.fix) b.append(tag('em', '修理', 'fx')); const lo = love(S, o.ch); if (o.vip) b.append(tag('em', '贵客')); if (lo) b.append(tag('u', '♥' + lo)); b.setAttribute('aria-label', `客人要${o.fix ? '修理' : o.el ? ENCH[o.el][0] + '属性' : ''}${WNAME[o.t]}+${o.lv}，付${o.pay}金币`);
+  setText('cDay', `第${S.day}天`); setText('cGold', String(S.gold)); setText('cEv', S.night ? '打烊了' : S.rv ? `${RIVALS[S.rv.who]} ${S.rv.sum}/${S.rv.goal}，我们 ${S.earn}` : today$(S).n + (S.combo > 1 ? `，连单${S.combo}` : '')); const G = S.goal; C.goal = !G || S.night ? '' : `今日目标：${GOALS[G.k].replace('N', G.n)} ${G.got >= G.n ? '已达成' : `${G.got}/${G.n}，奖${G.pay}金币`}`; setText('cHeart', '♥'.repeat(S.heart) + '♡'.repeat(HEARTS - S.heart)); $('cHeart').setAttribute('aria-label', `口碑${S.heart}`);
+  $('orders').style.gridTemplateColumns = `repeat(${tables(S)},minmax(0,1fr))`; $('orders').classList.toggle('four', tables(S) > 3);
+  once('orders', [S.orders.map(o => [o.id, love(S, o.ch), o.cnt]), S.left > 0, tables(S)], () => $('orders').replaceChildren(...Array.from({ length: tables(S) }, (_, i) => i).map(i => {
+    const o = S.orders[i]; if (!o) return tag('div', S.left > 0 ? '等客人' : '空位', 'od no'); const b = btn(null, 'od', () => give(o.id)), k = document.createElement('canvas'), pay = tag('span', String(o.pay), 'coin'), bar = tag('div', null, 'bar'); bar.append(tag('i')); b.append(k, tag('span', `${o.el ? ENCH[o.el][0] : ''}${WNAME[o.t]}${o.fix ? `+${o.from}→` : ''}+${o.lv}`), pay, bar); if (o.el) { const x = tag('s', ENCH[o.el][0]); x.style.background = ENCH[o.el][1]; b.append(x); } if (o.fix) b.append(tag('em', '修理', 'fx')); if (o.rush) b.append(tag('em', '加急', 'ru')); if (o.cnt > 1) b.append(tag('em', '要2件', 'bk')); const lo = love(S, o.ch); if (o.vip) b.append(tag('em', '贵客')); if (lo) b.append(tag('u', '♥' + lo)); b.setAttribute('aria-label', `客人要${o.fix ? '修理' : o.el ? ENCH[o.el][0] + '属性' : ''}${WNAME[o.t]}+${o.lv}，付${o.pay}金币`);
     requestAnimationFrame(() => icon(k, (q, w, h) => { q.save(); q.translate(w * .27, h * .62); q.scale(h / 100, h / 100); drawHead(q, o.ch, 'ok'); q.restore(); q.translate(w * .46, h * .08); weaponIcon(q, w * .56, h * .84, o.t, o.lv); })); return b;
   })));
   S.orders.forEach((o, i) => { const e = $('orders').children[i]; if (!e?.classList.contains('od')) return; const f = o.pat / o.max, ok = !hold && fits(m, o), cl = 'od' + (ok ? ' ok' : f < .3 ? ' bad' : ''); if (e.className !== cl) e.className = cl; const b = e.querySelector('.bar i'); if (b) b.style.width = f * 100 + '%'; });
-  once('goods', [S.blank, S.ore, S.gem, S.gold >= price(S, 0), S.gold >= price(S, 1), S.gold >= price(S, 2), today$(S).half], () => GOODS.forEach((g, i) => { const b = $('goods').children[i]; b.children[1].textContent = `${g.n} ${S[g.k]}`; b.children[2].textContent = `+${g.q}`; b.children[3].textContent = price(S, i); b.disabled = S.gold < price(S, i); b.setAttribute('aria-label', `买${g.n}${g.q}个，花${price(S, i)}金币，现有${S[g.k]}个`); }));
-  once('items', [S.items.map(i => [i.id, hold && i.id === hold.id ? hold.lv : i.lv, i.by, i.el])], () => $('rack').replaceChildren(...Array.from({ length: SLOTS }, (_, n) => {
+  once('goods', [S.blank, S.ore, S.gem, S.gold >= cost$(S, Net.me, 0), S.gold >= cost$(S, Net.me, 1), S.gold >= cost$(S, Net.me, 2), today$(S).half, roleOf(S, Net.me)], () => GOODS.forEach((g, i) => { const b = $('goods').children[i]; b.children[1].textContent = `${g.n} ${S[g.k]}`; b.children[2].textContent = `+${g.q}`; b.children[3].textContent = cost$(S, Net.me, i); b.disabled = S.gold < cost$(S, Net.me, i); b.setAttribute('aria-label', `买${g.n}${g.q}个，花${cost$(S, Net.me, i)}金币，现有${S[g.k]}个`); }));
+  $('rack').style.gridTemplateColumns = `repeat(${slots(S)},minmax(0,1fr))`;
+  once('items', [S.items.map(i => [i.id, hold && i.id === hold.id ? hold.lv : i.lv, i.by, i.el]), slots(S)], () => $('rack').replaceChildren(...Array.from({ length: slots(S) }, (_, n) => {
     const i = S.items[n]; if (!i) return tag('div', null, 'slot'); const lv = hold && i.id === hold.id ? hold.lv : i.lv, mine = i.by === Net.me, b = btn(null, 'slot' + (mine ? ' on' : i.by ? ' lock' : ''), () => { if (i.by && !mine) return toast(`${info(i.by).nm}正在敲这件`); if (!mine && !C.strike) { act('take', i.id); Sfx.play('tap'); } }), k = document.createElement('canvas'); b.append(k, tag('i', '+' + lv)); badge(b, i); b.setAttribute('aria-label', `${WNAME[i.t]}+${lv}`);
     requestAnimationFrame(() => icon(k, (q, w, h) => { q.save(); weaponIcon(q, w, h, i.t, lv); q.restore(); if (i.by && !mine) { q.translate(14, 15); q.scale(.3, .3); drawHead(q, info(i.by).ch); } })); return b;
   })));
@@ -65,24 +68,24 @@ function coopDom() {
   });
   // 大委托或流浪商人
   const B = S.big, mr = S.mer; $('strip').hidden = !B && !mr;
-  if (B || mr) once('strip', [B && [B.need, B.who], mr && [mr.k, mr.p, S.gold >= mr.p]], () => {
-    if (B) { const all = B.need.every(x => x[2]), t = tag('div', null, 'stT'); t.append(tag('b', BOSS[B.who] + '的委托'), all ? tag('small', '已完成') : tag('small', String(Math.round(B.pay * (1 + .1 * S.up[2]))), 'coin')); $('strip').replaceChildren(t, ...B.need.map((x, i) => { const b = btn(null, 'need' + (x[2] ? ' ok' : ''), () => giveBig(i)), k = document.createElement('canvas'); b.append(k, tag('i', x[2] ? '✓' : '+' + x[1])); b.disabled = !!x[2]; b.setAttribute('aria-label', `委托要${WNAME[x[0]]}+${x[1]}${x[2] ? '，已交' : ''}`); requestAnimationFrame(() => icon(k, (q, w, h) => weaponIcon(q, w, h, x[0], x[1]))); return b; })); }
-    else { const t = tag('div', null, 'stT'), W = WARES[mr.k], b = btn(null, 'y', () => { if (mr.k === 2 && shop().items.length >= SLOTS) return toast('下面的位置满了'); act('deal', mr.k); }); t.append(tag('b', `流浪商人：${W[0]}`), tag('small', W[1])); b.append(tag('span', String(mr.p), 'coin')); b.disabled = S.gold < mr.p; $('strip').replaceChildren(t, b); }
+  if (B || mr) once('strip', [B && [B.need, B.who], mr && [mr.k, mr.p, S.gold >= mr.p], payAdd(S, Net.me)], () => {
+    if (B) { const all = B.need.every(x => x[2]), t = tag('div', null, 'stT'); t.append(tag('b', BOSS[B.who] + '的委托'), all ? tag('small', '已完成') : tag('small', String(Math.round(B.pay * (1 + payAdd(S, Net.me)))), 'coin')); $('strip').replaceChildren(t, ...B.need.map((x, i) => { const b = btn(null, 'need' + (x[2] ? ' ok' : ''), () => giveBig(i)), k = document.createElement('canvas'); b.append(k, tag('i', x[2] ? '✓' : '+' + x[1])); b.disabled = !!x[2]; b.setAttribute('aria-label', `委托要${WNAME[x[0]]}+${x[1]}${x[2] ? '，已交' : ''}`); requestAnimationFrame(() => icon(k, (q, w, h) => weaponIcon(q, w, h, x[0], x[1]))); return b; })); }
+    else { const t = tag('div', null, 'stT'), W = WARES[mr.k], b = btn(null, 'y', () => { if (mr.k === 2 && shop().items.length >= slots(shop())) return toast('下面的位置满了'); act('deal', mr.k); }); t.append(tag('b', `流浪商人：${W[0]}`), tag('small', W[1])); b.append(tag('span', String(mr.p), 'coin')); b.disabled = S.gold < mr.p; $('strip').replaceChildren(t, b); }
   }); else coopSig.strip = '';
-  $('catch').hidden = !S.th; if (S.th) setText('catch', `抓！${S.th.hp}`);
+  $('catch').hidden = !S.th; if (S.th) setText('catch', `${S.th.k ? '泼水' : '抓！'}${S.th.hp}`);
   const buff = [S.guard && `护符${S.guard}`, S.luck && `幸运${S.luck}锤`].filter(Boolean).join(' '); setText('cBuff', buff);
-  if (!S.shelf.some(i => i.id === menuId)) { menuId = 0; $('shMenu').hidden = true; }
+  if (menuId === -1 ? !m || hold || S.night : !S.shelf.some(i => i.id === menuId)) { menuId = 0; $('shMenu').hidden = true; }
   const lv = hold ? hold.lv : m?.lv ?? 0, has = m || hold, full = lv >= 15, up = shopRate(S, lv, Net.me), br = Math.round((100 - up) * shopBreak(S, lv)), dn = 100 - up - br, cost = hitCost(lv), poor = has && S[cost] < 1;
   $('codds').style.visibility = has && !full ? '' : 'hidden';
   if (has) [[up, '成功'], [dn, '退级'], [br, '碎']].forEach(([v, n], i) => { const e = $('codds').children[i]; e.hidden = !v; e.style.flexGrow = Math.max(v, 16); e.style.flexBasis = '0'; if (e.textContent !== `${n}${v}%`) e.textContent = `${n}${v}%`; });
   setText('cHit', !has ? '先拿一件' : full ? '满级！'   : S.duo && S.duo.by !== Net.me && !poor ? '合击！快敲' : poor ? `缺${cost === 'ore' ? '铁矿' : '魔晶'}` : `强化到+${lv + 1}`); $('cHit').disabled = !m || !!hold || full || poor || S.night;
-  setText('cMake', S.items.length >= SLOTS ? '货架满了' : S.blank < 1 ? '缺胚子' : S.ore < 1 ? '缺铁矿' : '打造'); $('cMake').disabled = S.items.length >= SLOTS || S.blank < 1 || S.ore < 1 || !!hold || S.night;
-  $('melt').hidden = !m || !!hold || S.night || !!m.ord; $('ench').disabled = $('melt').hidden; if ($('ench').disabled) $('els').hidden = true; const n = crew(); $('blow').hidden = $('cSay').hidden = n < 2 || S.night; if (n < 2 || S.night) $('cSays').hidden = true; $('blow').disabled = !!S.cd[Net.me]; setText('blow', S.cd[Net.me] ? `${S.cd[Net.me] | 0}秒` : '鼓风');
+  setText('cMake', S.items.length >= slots(S) ? '货架满了' : S.blank < 1 ? '缺胚子' : S.ore < 1 ? '缺铁矿' : '打造'); $('cMake').disabled = S.items.length >= slots(S) || S.blank < 1 || S.ore < 1 || !!hold || S.night;
+  $('melt').hidden = !m || !!hold || S.night || !!m.ord; $('ench').disabled = $('melt').hidden; if ($('ench').disabled) $('els').hidden = true; const n = crew(); $('blow').hidden = n < 2 || S.night; $('cSay').hidden = S.night; if (S.night) $('cSays').hidden = true; once('team', [n > 1, roleOf(S, Net.me), !!S.cd['r' + Net.me]], () => { [...$('cSays').children].forEach((b, i) => { if (i < 4) { b.className = roleOf(S, Net.me) === i + 1 ? 'y' : ''; b.disabled = !!S.cd['r' + Net.me]; } else b.hidden = n < 2; }); const ro = roleOf(S, Net.me); setText('cSay', ro ? ROLES[ro - 1][0] : '分工'); }); $('blow').disabled = !!S.cd[Net.me]; setText('blow', S.cd[Net.me] ? `${S.cd[Net.me] | 0}秒` : '鼓风');
   // 新的一天
-  if (!S.night && C.day !== S.day) { C.day = S.day; C.dawn = T; }
+  if (!S.night && C.day !== S.day) { C.day = S.day; C.dawn = T; C.ntab = 0; }
   // 打烊
   const panel = S.night || S.over; $('night').hidden = !panel;
-  if (panel) once('night', [S.over, S.day, S.gold, S.up, S.pick, S.rel, S.hi, S.dig, S.cave, Net.host], () => nightUI(S)); else coopSig.night = '';
+  if (panel) once('night', [S.over, S.day, S.gold, S.up, S.pick, S.rel, S.hi, S.dig, S.cave, S.role, S.art, S.own, S.thm, S.deco, S.rv, C.ntab, S.cd['r' + Net.me] > 0, Net.host], () => nightUI(S)); else coopSig.night = '';
   if (S.over && !C.over) { C.over = true; Sfx.play('ko'); brag(Me.record({}, [0, 0, 0], { shop: S.day })); } if (S.night && C.closed !== S.day) { C.closed = S.day; Sfx.play('win'); brag(Me.record({}, [0, 0, 0], { shop: S.day })); }
   if (S.log[0] !== logSeen) { logSeen = S.log[0]; logNews(S.log); }
 }
@@ -90,7 +93,7 @@ let menuId = 0;
 function hang(sell) { const m = myItem(); if (C.strike) return; if (!m) return toast(sell ? '先拿一件装备，再挂上货架' : '先拿一件装备，再摆进展示柜'); act(sell ? 'hang' : 'show', m.id); Sfx.play('tap'); toast(sell ? '挂上货架了，等散客来买' : `摆进展示柜，订单收入+${m.lv}%`); }
 function shelfMenu(id) {
   const i = shop().shelf.find(x => x.id === id), M = $('shMenu'); if (!i) return; if (menuId === id) { menuId = 0; M.hidden = true; return; } menuId = id; M.hidden = false; const go = k => () => { act(k, id); menuId = 0; M.hidden = true; Sfx.play('tap'); };
-  M.replaceChildren(tag('p', `${WNAME[i.t]}+${i.lv}：${i.sell ? '售卖中，等散客来买' : `展示中，订单收入+${i.lv}%`}`), btn(i.sell ? '移到展示柜' : '移到售卖货架', 'y', () => { if (spot(shop(), !i.sell).length >= SHELF) return toast('那边已经满了'); go('flip')(); }), btn('取下来', '', () => { if (shop().items.length >= SLOTS) return toast('下面的位置满了'); go('down')(); }));
+  M.replaceChildren(tag('p', `${WNAME[i.t]}+${i.lv}：${i.sell ? '售卖中，等散客来买' : `展示中，订单收入+${i.lv}%`}`), btn(i.sell ? '移到展示柜' : '移到售卖货架', 'y', () => { if (spot(shop(), !i.sell).length >= SHELF) return toast('那边已经满了'); go('flip')(); }), btn('取下来', '', () => { if (shop().items.length >= slots(shop())) return toast('下面的位置满了'); go('down')(); }));
 }
 function logNews([, k, w, v]) {
   const n = w === Net.me ? '你' : typeof w === 'string' && w ? info(w).nm : '';
@@ -105,6 +108,12 @@ function logNews([, k, w, v]) {
   else if (k === 'part') { news = { s: `${n}交了一件委托装备`, t: 0 }; Sfx.play('eat'); }
   else if (k === 'ench') { news = { s: `${n}附上了${ENCH[v]?.[0] || ''}属性`, t: 0 }; Sfx.play('fire'); }
   else if (k === 'dig') Sfx.play(v === 5 ? 'crack' : v === 6 ? 'win' : 'hit');
+  else if (k === 'role') { if (n) news = { s: `${n}当上了${ROLES[v]?.[0] || ''}`, t: 0 }; Sfx.play('good'); }
+  else if (k === 'art') { news = { s: `${n}把装备炼进了镇店神器`, t: 0 }; Sfx.play('fire'); } else if (k === 'artup') { news = { s: `镇店神器升到${v}级！收入和成功率都涨了`, t: 0 }; Sfx.play('perfect'); }
+  else if (k === 'deco') { news = { s: `店里摆上了${DECO[v]?.[0] || ''}`, t: 0 }; Sfx.play('win'); }
+  else if (k === 'theme') { news = { s: `店铺换成了${THEMES[v]?.n || ''}`, t: 0 }; Sfx.play('win'); }
+  else if (k === 'fire') { news = { s: '炉子着火了！连点泼水', t: 0, bad: 1 }; Sfx.play('hurt'); } else if (k === 'burnt') { news = { s: `火烧掉了${v}个铁矿！`, t: 0, bad: 1 }; Sfx.play('ko'); } else if (k === 'doused') { news = { s: `${n}扑灭了火，奖${v}金币！`, t: 0 }; Sfx.play('win'); floats.push({ s: `+${v}`, t: 0 }); }
+  else if (k === 'beat') { news = { s: `赢了${RIVALS[w] || '对手'}，+${v}金币！`, t: 0 }; Sfx.play('win'); brag(Me.record({ beat: 1 })); } else if (k === 'lose') { news = { s: `输给了${RIVALS[w] || '对手'}，口碑-1`, t: 0, bad: 1 }; Sfx.play('ko'); }
   else if (k === 'thief') { news = { s: '小偷来了！连点抓住他', t: 0, bad: 1 }; Sfx.play('hurt'); }
   else if (k === 'caught') { news = { s: `${n}抓住了小偷，赏金${v}！`, t: 0 }; Sfx.play('win'); floats.push({ s: `+${v}`, t: 0 }); brag(Me.record({ thief: 1 })); }
   else if (k === 'stole') { news = { s: `小偷偷走了${WNAME[w]}+${v}！`, t: 0, bad: 1 }; Sfx.play('ko'); } else if (k === 'purse') { news = { s: v ? `小偷摸走了${v}金币！` : '小偷空手跑了', t: 0, bad: 1 }; Sfx.play('ko'); }
@@ -122,20 +131,30 @@ function nightUI(S) {
   if (S.over) { a.push(tag('h2', '关门大吉'), tag('p', `口碑掉光了。你们一起撑到第${S.day}天，交了${S.served}单，总共赚了${S.total}金币。`)); }
   else {
     a.push(tag('h2', S.day === 10 ? '十天挑战成功！' : `第${S.day}天打烊`), tag('p', `今天赚了${S.earn}金币${S.lost ? `，走了${S.lost}位客人` : '，没有客人生气'}。现有${S.gold}金币。`));
-    if (S.pick.length) { const g = tag('div', null, 'pick'); g.append(...S.pick.map(i => { const b = btn(null, 'y', () => { act('relic', i); Sfx.play('perfect'); }); b.append(tag('b', RELICS[i][0]), tag('small', RELICS[i][1])); return b; })); a.push(tag('p', '免费选一件宝物：'), g); }
+    if (S.rv) a.push(tag('p', S.rv.won ? `比拼赢了${RIVALS[S.rv.who]}：目标${S.rv.goal}，赚了${S.earn}，另得5魔晶。` : `比拼输给了${RIVALS[S.rv.who]}：目标${S.rv.goal}，只赚了${S.earn}，口碑-1。`));
+    const tb = tag('div', null, 'ntabs'); tb.append(...['今晚', '升级', '装修', '团队'].map((t, i) => btn(t + (i === 0 && S.pick.length ? '！' : ''), C.ntab === i ? 'on' : '', () => { C.ntab = i; Sfx.play('tap'); coopDom(); $('nightP').scrollTop = 0; }))); a.push(tb); const st = stars(S);
+    if (C.ntab === 0) { if (S.pick.length) { const g = tag('div', null, 'pick'); g.append(...S.pick.map(i => { const b = btn(null, 'y', () => { act('relic', i); Sfx.play('perfect'); }); b.append(tag('b', RELICS[i][0]), tag('small', RELICS[i][1])); return b; })); a.push(tag('p', '免费选一件宝物：'), g); }
     const cv = tag('div', null, 'cave'); cv.append(...S.cave.map((k, i) => { const b = btn(k ? DIGS[k] : '', k ? 'c' + k : '', () => act('dig', i)); b.disabled = !!k || S.dig < 1; b.setAttribute('aria-label', k ? DIGS[k] : `第${i + 1}块石头`); return b; })); a.push(tag('p', S.dig ? `夜间挖矿，还能挖${S.dig}下：` : '矿洞挖完了，明晚再来'), cv);
-    const u = tag('div', null, 'ups'); u.append(...UPS.map((x, i) => { const f = S.up[i] >= UP_MAX, b = btn(null, '', () => { act('up', i); Sfx.play('good'); }); b.disabled = f || S.gold < upCost(S, i); b.append(tag('b', `${x.n} ${S.up[i]}/${UP_MAX}`), tag('small', x.d), f ? tag('small', '已满级') : tag('span', String(upCost(S, i)), 'coin')); return b; })); a.push(tag('p', '升级店铺：'), u);
+    }
+    if (C.ntab === 1) { a.push(tag('p', `${STARS[st]} ${'★'.repeat(st)}${'☆'.repeat(5 - st)}　每颗星收入+4%`));
+    for (const [t, ids] of UP_SETS) { const u = tag('div', null, 'ups'); u.append(...ids.map(i => { const x = UPS[i], f = S.up[i] >= x.m, b = btn(null, f ? 'got' : '', () => { act('up', i); Sfx.play('good'); }); b.disabled = f || S.gold < upCost(S, i); b.append(tag('b', `${x.n} ${S.up[i]}/${x.m}`), tag('small', x.d), f ? tag('small', '已满级') : tag('span', String(upCost(S, i)), 'coin')); return b; })); a.push(tag('p', t + '：'), u); }
+    }
+    if (C.ntab === 2) { const v = tag('div', null, 'ups'); v.append(...THEMES.map((x, i) => { const own = S.own >> i & 1, now = S.thm === i, b = btn(null, now ? 'got' : '', () => act('theme', i)), sw = tag('span', null, 'sw'); sw.style.background = `linear-gradient(${x.w} 68%,${x.e} 68% 76%,${x.f} 76%)`; b.disabled = now || (!own && S.gold < x.p); b.append(sw, tag('b', x.n), tag('small', x.d), now ? tag('small', '正在用') : own ? tag('small', '点一下换上') : tag('span', String(x.p), 'coin')); return b; })); a.push(tag('p', '买下的装修可以每晚换，正在用的才有效果：'), v);
+      const d = tag('div', null, 'ups'); d.append(...DECO.map((x, i) => { const own = deco(S, i), b = btn(null, own ? 'got' : '', () => act('deco', i)); b.disabled = !!own || S.gold < x[2]; b.append(tag('b', x[0]), tag('small', x[1]), own ? tag('small', '已摆上') : tag('span', String(x[2]), 'coin')); return b; })); a.push(tag('p', '家具，买了一直摆着，效果能叠加：'), d); }
+    if (C.ntab === 3) {
     const hs = tag('div', null, 'ups'); hs.append(...HELP.map((x, i) => { const b = btn(null, S.hi[i] ? 'got' : '', () => { act('hire', i); Sfx.play('good'); }); b.disabled = !!S.hi[i] || S.gold < x[2]; b.append(tag('b', x[0]), tag('small', x[1]), S.hi[i] ? tag('small', '已雇') : tag('span', String(x[2]), 'coin')); return b; })); a.push(tag('p', '雇帮手，一直有效：'), hs);
+    const rs = tag('div', null, 'ups'), ro = roleOf(S, Net.me); rs.append(...ROLES.map((x, i) => { const who = people().filter(p => p.id !== Net.me && roleOf(S, p.id) === i + 1).map(p => info(p.id).nm).join('、'), b = btn(null, ro === i + 1 ? 'got' : '', () => act('role', i)); b.disabled = ro === i + 1 || S.cd['r' + Net.me] > 0; b.append(tag('b', x[0]), tag('small', x[1]), tag('small', [ro === i + 1 ? '你' : '', who].filter(Boolean).join('、') || '还没人选')); return b; })); a.push(tag('p', '你的分工：'), rs);
+    a.push(tag('p', `镇店神器 ${S.art[0]}级${S.art[0] < ART_MAX ? `，经验${S.art[1]}/${artNeed(S.art[0])}` : '，已满级'}`), tag('small', `现在收入+${S.art[0] * 3}%，成功率+${S.art[0]}%。白天拿着装备点“熔掉”，选“炼进神器”就能升级，等级越高经验越多。`)); }
   }
-  if (S.rel.length) a.push(tag('small', '已有宝物：' + S.rel.map(i => RELICS[i][0]).join('、')));
+  if (S.rel.length && (S.over || !C.ntab)) a.push(tag('small', '已有宝物：' + S.rel.map(i => RELICS[i][0]).join('、')));
   if (S.over) { const r = tag('div', null, 'row'); r.append(btn('回主页', '', leave), btn(Net.host ? '重新开张' : '等房主重开', 'r', () => { if (Net.host) { SH = null; Net.M = { ...Net.M, id: Net.M.id + 1, ph: 'wait', shop: null }; onM(Net.M); } })); a.push(r); }
-  else { if (Net.host) a.push(tag('small', '进度已自动保存，下次可以接着开。')); a.push(btn(`开始第${S.day + 1}天`, 'r stick', () => { if (S.pick.length) return toast('先选一件宝物'); act('next', S.day); })); }
+  else { if (Net.host) a.push(tag('small', '进度已自动保存，下次可以接着开。')); a.push(btn(`开始第${S.day + 1}天`, 'r stick', () => { if (S.pick.length) { C.ntab = 0; coopDom(); return toast('先选一件宝物'); } act('next', S.day); })); }
   p.replaceChildren(...a);
 }
 function give(id) {
   const S = shop(), o = S?.orders.find(x => x.id === id), m = myItem(); if (!o || C.strike) return;
   if (fits(m, o)) { act('give', id); return; }
-  if (o.fix) { const q = S.items.find(i => i.ord === o.id); if (!q) { if (S.items.length >= SLOTS) return toast('下面的位置满了'); act('fix', id); return toast(`收下旧${WNAME[o.t]}，修到+${o.lv}还给他。敲碎要赔20金币`); } if (!q.by) { act('take', q.id); return; } return toast(q.by === Net.me ? `还差一点，要强化到+${o.lv}` : `${info(q.by).nm}正在修这件`); }
+  if (o.fix) { const q = S.items.find(i => i.ord === o.id); if (!q) { if (S.items.length >= slots(S)) return toast('下面的位置满了'); act('fix', id); return toast(`收下旧${WNAME[o.t]}，修到+${o.lv}还给他。敲碎要赔20金币`); } if (!q.by) { act('take', q.id); return; } return toast(q.by === Net.me ? `还差一点，要强化到+${o.lv}` : `${info(q.by).nm}正在修这件`); }
   if (m && !m.ord && m.t === o.t && m.lv >= o.lv && o.el) return toast(`客人要${ENCH[o.el][0]}属性，点“附魔”`);
   const r = S.items.filter(i => !i.by && !i.ord && i.t === o.t).sort((a, b) => fits(b, o) - fits(a, o) || b.lv - a.lv)[0]; if (!m || m.ord || m.t !== o.t) { if (r) { act('take', r.id); return toast(`拿起了${WNAME[o.t]}+${r.lv}`); } return toast(`客人要${WNAME[o.t]}+${o.lv}，先点“打造”`); } toast(`还差一点，要强化到+${o.lv}`);
 }
@@ -172,13 +191,42 @@ function mateSeat(P, p, i, S) {
   if (res && res[0] !== m.seq) { m.seq = res[0]; if (res[1] !== 'no') { m.t = 0; m.r = res[1]; m.duo = res[3]; m.hit = false; } } const live = m.t < 1.1; if (live) { m.t += dt$; if (m.t >= HIT && !m.hit) { m.hit = true; spark(P.x, P.y - 12 * P.u, 6, '#ffb52e'); if (m.r === 'break' && m.cur) { const k = parts.length; shards(P.x, P.y, m.cur.t, m.cur.lv); for (const q of parts.slice(k)) { q.s *= .6 * P.u; q.x = P.x + (q.x - P.x) * .5; q.vx *= .55; q.vy *= .6; } } } }
   const pre = m.t < HIT, cur = pre ? m.cur : it; if (!pre) m.cur = it && { t: it.t, lv: it.lv, el: it.el }; const up = m.r === 'up' || m.r === 'crit';
   station(P, n.ch, { i: i + 1, cur, ham: live ? swingAt(m.t) : -.9, heat: live && !pre ? .7 * (1.1 - m.t) : 0, face: pre ? 'angry' : live ? up ? 'happy' : m.r === 'break' ? 'ko' : 'hit' : S.boost?.by === p.id ? 'happy' : 'ok' });
-  const z = Math.max(13, 17 * P.u / .7), y = P.y - 98 * P.u; if (!C.say[p.id]) { text(c, n.nm, P.x - 40 * P.u, y, Math.min(16, z), '#fff'); if (cur) text(c, '+' + cur.lv, P.x - 40 * P.u, y - 21, 22, tierOf(cur.lv) ? ELEMS[tierOf(cur.lv)].c : '#ffd23f'); }
+  const z = Math.max(13, 17 * P.u / .7), y = P.y - 98 * P.u; if (!C.say[p.id]) { text(c, n.nm + (mates().length < 2 && S.role[p.id] ? ' ' + ROLES[S.role[p.id] - 1][0] : ''), P.x - 40 * P.u, y, Math.min(16, z), '#fff'); if (cur) text(c, '+' + cur.lv, P.x - 40 * P.u, y - 21, 22, tierOf(cur.lv) ? ELEMS[tierOf(cur.lv)].c : '#ffd23f'); }
   if (live && !pre) burst(c, P.x + 26 * P.u, P.y - 74 * P.u, 30 * Math.min(1, (m.t - HIT) * 8, (1.1 - m.t) * 8) * Math.max(.75, P.u), m.duo && up ? '合击' : { up: '叮！', crit: '神锤', down: '退级', break: '碎了', save: '护住' }[m.r] || '叮！', up ? '#ffe04a' : '#ff8d7a', -.12); bubble(P, p.id);
 }
 let dt$ = 0;
+// 装修的摆设和飘落物，画在人物后面
+function scenery(k, G) {
+  if (!k) return; const A = THEMES[k].a, W = Math.min(VW, 760), L = VW / 2 - W / 2, by = G.y + 78 * G.u, u = G.u; c.save();
+  if (k === 1) for (const x of [L + W * .3, L + W * .8]) { box(c, '#7a4a30', 4, x - 5, by - 130 * u, 10, 130 * u, 3); for (const [a, b, q] of [[-26, -140, 26], [22, -150, 30], [0, -172, 26]]) ell(c, A, 4, x + a * u, by + b * u, q * u, q * .8 * u); }
+  if (k === 2) { c.fillStyle = '#2d7fa6'; c.fillRect(0, by - 60 * u, VW, 58 * u); c.strokeStyle = A; c.lineWidth = 3; for (let j = 0; j < 2; j++) { c.beginPath(); for (let x = 0; x <= VW; x += 12) c.lineTo(x, by - (48 - j * 22) * u + Math.sin(x * .05 + T * 2 + j) * 4); c.stroke(); } poly(c, '#fff', 4, [[L + W * .34, by - 150 * u], [L + W * .34, by - 74 * u], [L + W * .34 + 46 * u, by - 78 * u]]); poly(c, '#a5673a', 4, [[L + W * .34 - 40 * u, by - 66 * u], [L + W * .34 + 56 * u, by - 66 * u], [L + W * .34 + 38 * u, by - 44 * u], [L + W * .34 - 26 * u, by - 44 * u]]); }
+  if (k === 3) for (const x of [.28, .62, .92]) { const X = L + W * x; poly(c, '#2a1210', 4, [[X - 34 * u, by], [X - 8 * u, by - 90 * u], [X + 14 * u, by - 70 * u], [X + 36 * u, by]]); glow(X, by, 50 * u, 'rgba(255,110,30,.6)'); }
+  if (k === 4) for (const [x, h] of [[.24, 130], [.58, 170], [.9, 120]]) { const X = L + W * x; poly(c, '#4d6a92', 4, [[X - 80 * u, by], [X, by - h * u], [X + 80 * u, by]]); poly(c, '#fff', 0, [[X - 24 * u, by - h * .7 * u], [X, by - h * u], [X + 24 * u, by - h * .7 * u], [X + 8 * u, by - h * .76 * u], [X - 8 * u, by - h * .68 * u]]); }
+  if (k === 5) for (const x of [.04, .32, .68, .96]) { const X = L + W * x; box(c, '#f3dcc0', 4, X - 12 * u, by - 190 * u, 24 * u, 190 * u, 4); box(c, '#ffcf3f', 4, X - 18 * u, by - 196 * u, 36 * u, 14 * u, 4); box(c, '#ffcf3f', 4, X - 18 * u, by - 12 * u, 36 * u, 14 * u, 4); }
+  if (k === 6) for (const x of [.03, .1, .3, .36, .66, .72, .9, .97]) { const X = L + W * x; box(c, '#4f8f3a', 3.5, X - 6 * u, by - 230 * u, 12 * u, 230 * u, 3); for (const y of [50, 105, 160]) box(c, '#3a6e2a', 0, X - 7 * u, by - y * u, 14 * u, 4, 2); ell(c, '#8ccf5a', 3, X + 18 * u, by - 176 * u, 20 * u, 7 * u, -.5); }
+  if (k === 7) for (const [x, q] of [[.06, '#ff7a9c'], [.33, '#7ed9c4'], [.68, '#ffd23f'], [.94, '#c9a6ff']]) { const X = L + W * x, Y = by - 130 * u, R = 27 * u; box(c, '#fff', 3.5, X - 4 * u, Y, 8 * u, 130 * u, 3); ell(c, q, 4, X, Y, R, R); c.strokeStyle = '#fff'; c.lineWidth = 4 * u; c.beginPath(); for (let a = 0; a < 11; a += .4) c.lineTo(X + Math.cos(a) * a * 2.1 * u, Y + Math.sin(a) * a * 2.1 * u); c.stroke(); }
+  if (k === 8) { ell(c, '#f3f0c8', 0, L + W * .3, by - 165 * u, 26 * u, 26 * u); for (const x of [.08, .62, .93]) { const X = L + W * x; poly(c, '#201d42', 4, [[X - 30 * u, by], [X - 30 * u, by - 120 * u], [X, by - 175 * u], [X + 30 * u, by - 120 * u], [X + 30 * u, by]]); box(c, '#ffd97a', 3, X - 8 * u, by - 105 * u, 16 * u, 26 * u, 8 * u); } const X = L + W * (.5 + .36 * Math.sin(T * .5)), Y = by - (150 + 10 * Math.sin(T * 2)) * u; c.globalAlpha = .8; shape(c, '#fff', 3, q => { q.moveTo(X - 15 * u, Y + 22 * u); q.bezierCurveTo(X - 18 * u, Y - 28 * u, X + 18 * u, Y - 28 * u, X + 15 * u, Y + 22 * u); q.lineTo(X + 5 * u, Y + 14 * u); q.lineTo(X - 5 * u, Y + 22 * u); q.closePath(); }); for (const e of [-5, 5]) ell(c, INK, 0, X + e * u, Y - 2 * u, 2.5 * u, 3.5 * u); c.globalAlpha = 1; }
+  if (k === 9) { ell(c, '#fff2b8', 0, L + W * .88, by - 170 * u, 24 * u, 24 * u); ell(c, THEMES[9].w, 0, L + W * .88 + 11 * u, by - 176 * u, 21 * u, 21 * u); for (let i = 0; i < 26; i++) { c.globalAlpha = .4 + .5 * Math.sin(T * 2 + i * 2) ** 2; ell(c, '#fff', 0, L + (i * 61 % 100) / 100 * W, by - (30 + i * 37 % 190) * u, 1.8, 1.8); } c.globalAlpha = 1; for (let i = 0; i < 9; i++) box(c, '#4b4090', 3, L + W * i / 8 - 4 * u, by - 46 * u, 8 * u, 46 * u, 2); box(c, '#7f6bd0', 3, L - 6, by - 52 * u, W + 12, 10 * u, 3); }
+  for (let i = 0; i < 16; i++) { const v = (T * (k === 3 ? .16 : .1) + i * .618) % 1, x = L + (i * 97 % 100) / 100 * W + Math.sin(T + i) * 14, y = k === 3 || k === 2 || k === 8 ? by - v * 210 * u : by - 220 * u + v * 220 * u; c.globalAlpha = Math.min(1, v * 5, (1 - v) * 5) * .85; ell(c, A, 0, x, y, (k === 1 ? 5 : 3.5), 3.5, k === 1 ? T + i : 0); }
+  c.restore();
+}
+// 家具：吊灯和灯笼挂上面，兵器和奖杯在墙上，其余摆两边
+function furniture(S, G) {
+  if (!S.deco) return; const W = Math.min(VW, 760), L = VW / 2 - W / 2, u = G.u, by = G.y + 84 * u, top = G.top; c.save();
+  if (deco(S, 1)) { shape(c, '#c22f45', 3.5, k => { k.moveTo(L + 26, by + 4); k.lineTo(L + W - 26, by + 4); k.lineTo(L + W - 6, by + 22 * u); k.lineTo(L + 6, by + 22 * u); k.closePath(); }); c.strokeStyle = '#ffcf3f'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(L + 22, by + 17 * u); c.lineTo(L + W - 22, by + 17 * u); c.stroke(); }
+  if (deco(S, 3)) for (const s of [-1, 1]) { c.save(); c.translate(L + W * .5 + s * 4, G.y - 128 * u); c.rotate(s * .75 - Math.PI / 2); c.scale(u * .62, u * .62); c.translate(-55, 0); drawWeapon(c, s < 0 ? 0 : 2, 3); c.restore(); }
+  if (deco(S, 6)) { const X = L + W * .62, Y = G.y - 112 * u; box(c, '#7a4a30', 3.5, X - 34 * u, Y, 68 * u, 8 * u, 2); for (const [x, q] of [[-20, '#ffcf3f'], [2, '#dfe6ee'], [22, '#d98a4a']]) { shape(c, q, 3, k => { k.moveTo(X + (x - 8) * u, Y - 26 * u); k.lineTo(X + (x + 8) * u, Y - 26 * u); k.quadraticCurveTo(X + (x + 7) * u, Y - 10 * u, X + x * u, Y - 9 * u); k.quadraticCurveTo(X + (x - 7) * u, Y - 10 * u, X + (x - 8) * u, Y - 26 * u); }); box(c, q, 2.5, X + (x - 5) * u, Y - 7 * u, 10 * u, 7 * u, 1); } }
+  if (deco(S, 0)) for (const x of [.2, .4, .6, .8]) { const X = L + W * x + Math.sin(T * 1.4 + x * 9) * 3, Y = top + 14 * u; c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.moveTo(L + W * x, top - 10); c.lineTo(X, Y); c.stroke(); ell(c, '#e8372c', 3, X, Y + 9 * u, 11 * u, 10 * u); box(c, '#ffcf3f', 2, X - 5 * u, Y + 18 * u, 10 * u, 4 * u, 1); }
+  if (deco(S, 5)) { const X = L + W * .5, Y = top + 20 * u; glow(X, Y + 14 * u, 60 * u, 'rgba(255,240,170,.55)'); box(c, '#ffcf3f', 3, X - 34 * u, Y, 68 * u, 7 * u, 3); for (const x of [-28, -10, 10, 28]) poly(c, '#d9f6ff', 2.5, [[X + (x - 5) * u, Y + 8 * u], [X + (x + 5) * u, Y + 8 * u], [X + x * u, Y + 24 * u]]); }
+  const side = VW > 560 ? 34 : 4;
+  if (deco(S, 4)) { const X = L + 14 - side * .6, Y = by + 14 * u; ell(c, '#3f9b4f', 3.5, X, Y - 62 * u, 21 * u, 26 * u); for (const [a, b] of [[-8, -70], [7, -58], [0, -78]]) ell(c, '#ffcf3f', 2, X + a * u, Y + b * u, 5 * u, 5 * u); box(c, '#7a4a30', 3, X - 4 * u, Y - 40 * u, 8 * u, 16 * u, 2); poly(c, '#c9543a', 3.5, [[X - 16 * u, Y - 26 * u], [X + 16 * u, Y - 26 * u], [X + 11 * u, Y], [X - 11 * u, Y]]); }
+  if (deco(S, 7)) { const X = L + W - 18 + side * .6, Y = by + 14 * u, b = 1 + .05 * Math.sin(T * 8); box(c, '#8a5a34', 3.5, X - 18 * u, Y - 24 * u, 36 * u, 24 * u, 4); poly(c, '#ffcf3f', 3.5, [[X + 4 * u, Y - 26 * u], [X - 26 * u * b, Y - 72 * u], [X + 10 * u * b, Y - 82 * u]]); }
+  if (deco(S, 2)) { const X = L + W * .5, Y = by + 26 * u; ell(c, '#ffcf3f', 3.5, X, Y - 11 * u, 21 * u, 14 * u); for (const e of [-9, 9]) { ell(c, '#ffcf3f', 3, X + e * u, Y - 25 * u, 6 * u, 6 * u); ell(c, INK, 0, X + e * u, Y - 25 * u, 2.4 * u, 2.8 * u); } ell(c, '#e08a1e', 2.5, X, Y - 7 * u, 6 * u, 6 * u); }
+  c.restore();
+}
 function drawCoop(dt) {
-  dt$ = dt; workshop(); const S = shop(), all = seats(), G = stagePos('cStage'), P = all[0], ms = mates(), u = P.u, y = P.y; if (!S || !C) return; if (C.shake > 0) { C.shake -= dt; c.translate((Math.random() - .5) * 14, (Math.random() - .5) * 14); }
-  furnace(ms.length ? { ...G, x: G.x - 104 * G.u } : G, S.boost ? 1.35 : 1); C.faceT -= dt; if (C.faceT <= 0) C.face = 'ok';
+  dt$ = dt; const S = shop(); decor = S ? { ...THEMES[S.thm], draw: () => scenery(S.thm, stagePos('cStage')) } : null; workshop(); const all = seats(), G = stagePos('cStage'), P = all[0], ms = mates(), u = P.u, y = P.y; if (!S || !C) { decor = null; return; } if (C.shake > 0) { C.shake -= dt; c.translate((Math.random() - .5) * 14, (Math.random() - .5) * 14); }
+  furnace(ms.length ? { ...G, x: G.x - 104 * G.u } : G, S.boost ? 1.35 : 1); furniture(S, G); decor = null; C.faceT -= dt; if (C.faceT <= 0) C.face = 'ok';
   const st = C.strike, m = myItem(); let ham = -.9, heat = 0, wob = 0;
   if (st) {
     st.t += dt; const p = st.t; ham = swingAt(p); if (p >= HIT && !st.hit) { st.hit = true; Sfx.play('fire'); Sfx.play('hit'); spark(P.x, y - 12 * u, 9, '#ffb52e'); }
@@ -192,7 +240,8 @@ function drawCoop(dt) {
   if (cur) { const tr = tierOf(cur.lv); text(c, '+' + cur.lv, tx, P.top + 30 * G.u, 50 * G.u * big, tr ? ELEMS[tr].c : '#fff'); text(c, ELEMS[tr].n + WNAME[cur.t], tx, P.top + 62 * G.u, 18 * Math.max(.85, G.u)); }
   else if (!S.night) text(c, '点“打造”开工', tx, P.top + 40 * G.u, 24 * Math.max(.85, G.u) * big, '#ffd23f');
   bubble(P, Net.me);
-  if (S.th) { const W = Math.min(VW, 480) - 90, x = G.x + Math.sin(T * 2.1) * W / 2, Y = G.y + 80 * G.u; c.save(); c.translate(x, Y); c.scale(Math.cos(T * 2.1) < 0 ? -.95 : .95, .95); drawHero(c, 4, { t: T, ang: 0, mv: true, walk: T * 14, face: 'hit' }); box(c, INK, 0, -26, -68, 52, 12, 5); for (const e of [-11, 11]) ell(c, '#fff', 0, e, -62, 5, 4); ell(c, '#a5673a', 4, -34, -30, 17, 20); c.restore(); const b = $('catch'), q = $('cStage').getBoundingClientRect(); b.style.transform = `translate(${x - q.left - 42}px,${Y - q.top - 92}px)`; }
+  if (S.th?.k) { const x = G.x + (ms.length ? 14 : 118) * G.u, Y = G.y + 78 * G.u; for (const [a, z] of [[-50, .9], [0, 1.3], [48, .95]]) { c.save(); c.translate(x + a * G.u, Y - 60 * G.u); c.scale(G.u, G.u); flame(c, 0, 0, z, T + a); c.restore(); } const b = $('catch'), q = $('cStage').getBoundingClientRect(); b.style.transform = `translate(${clamp(x - q.left - 42, 0, q.width - 84)}px,${Y - q.top - 112}px)`; }
+  else if (S.th) { const W = Math.min(VW, 480) - 90, x = G.x + Math.sin(T * 2.1) * W / 2, Y = G.y + 80 * G.u; c.save(); c.translate(x, Y); c.scale(Math.cos(T * 2.1) < 0 ? -.95 : .95, .95); drawHero(c, 4, { t: T, ang: 0, mv: true, walk: T * 14, face: 'hit' }); box(c, INK, 0, -26, -68, 52, 12, 5); for (const e of [-11, 11]) ell(c, '#fff', 0, e, -62, 5, 4); ell(c, '#a5673a', 4, -34, -30, 17, 20); c.restore(); const b = $('catch'), q = $('cStage').getBoundingClientRect(); b.style.transform = `translate(${x - q.left - 42}px,${Y - q.top - 92}px)`; }
   fx(dt); drawPops(dt, P.x + (ms.length ? 40 : 84) * u, P.top + (ms.length ? 96 : 70) * G.u, u); if (news && (news.t += dt) > 2.6) news = null; const gl = $('cGoal'), gt = news ? news.s : C.goal, gc = news ? news.bad ? 'b' : 'n' : ''; if (gl.className !== gc) gl.className = gc; if (gl.textContent !== gt) gl.textContent = gt;
   for (let i = floats.length; i--;) { const f = floats[i]; f.t += dt; if (f.t > 1.3) { floats.splice(i, 1); continue; } text(c, f.s, G.x, G.top + 60 * G.u - f.t * 50, 38, '#ffd23f'); }
   if (C.dawn != null && T - C.dawn < 2.4) { const k = Math.min(1, (T - C.dawn) * 6, (2.4 - (T - C.dawn)) * 6), h = 92 * k, Y = P.top + P.h / 2; c.fillStyle = '#ff7a1a'; c.fillRect(0, Y - h / 2, VW, h); c.strokeStyle = INK; c.lineWidth = 5; c.strokeRect(-9, Y - h / 2, VW + 18, h); if (k > .8) { text(c, `第${S.day}天 ${today$(S).n}`, VW / 2, Y - 14, 30, '#fff'); text(c, today$(S).d, VW / 2, Y + 22, 18, '#ffe9b8', { line: 4, max: VW - 24 }); } }
@@ -202,9 +251,12 @@ $('goods').replaceChildren(...GOODS.map((g, i) => { const b = btn(null, '', () =
 $('mk').replaceChildren(...WNAME.map((n, i) => { const b = btn(null, '', () => { $('mk').hidden = true; act('make', i); Sfx.play('fire'); }); b.append(document.createElement('canvas'), tag('span', n)); return b; }));
 $('cMake').onclick = () => { const M = $('mk'); M.hidden = !M.hidden; if (M.hidden) return; const want = new Set(shop().orders.map(o => o.t)); [...M.children].forEach((b, i) => { b.className = want.has(i) ? 'y' : ''; icon(b.firstChild, (q, w, h) => weaponIcon(q, w, h, i, 1)); }); };
 $('cHit').onclick = coopHit; $('blow').onclick = () => { act('blow', 0); Sfx.play('fire'); };
-$('cSays').replaceChildren(...CSAY.map((s, i) => btn(s, '', () => { act('say', i); $('cSays').hidden = true; }))); $('cSay').onclick = () => $('cSays').hidden = !$('cSays').hidden;
+$('cSays').replaceChildren(...ROLES.map((x, i) => { const b = btn(null, '', () => { act('role', i); $('cSays').hidden = true; }); b.append(tag('b', x[0]), tag('small', x[1])); return b; }), ...CSAY.map((s, i) => btn(s, '', () => { act('say', i); $('cSays').hidden = true; }))); $('cSay').onclick = () => $('cSays').hidden = !$('cSays').hidden;
 $('catch').onpointerdown = e => { e.preventDefault(); act('slap', 0); Sfx.play('hit'); }; $('catch').onkeydown = e => { if (e.key === 'Enter') act('slap', 0); };
-$('els').replaceChildren(...[1, 2, 3].map(i => { const b = btn(ENCH[i][0], '', () => { $('els').hidden = true; if (shop().gem < ENCH_COST) return toast(`附魔要${ENCH_COST}个魔晶`); act('ench', i); }); b.style.background = ENCH[i][1]; return b; })); $('ench').onclick = () => $('els').hidden = !$('els').hidden;
-let meltT = 0; $('melt').onclick = () => { const m = myItem(); if (!m) return; if (Date.now() - meltT > 2500) { meltT = Date.now(); return toast('再点一次熔掉，换3个铁矿'); } meltT = 0; act('melt', m.id); };
+$('els').replaceChildren(...[1, 2, 3].map(i => { const b = btn(ENCH[i][0], '', () => { $('els').hidden = true; if (shop().gem < enchCost(shop(), Net.me)) return toast(`附魔要${enchCost(shop(), Net.me)}个魔晶`); act('ench', i); }); b.style.background = ENCH[i][1]; return b; })); $('ench').onclick = () => $('els').hidden = !$('els').hidden;
+$('melt').onclick = () => {   // 熔成铁矿，或者献给镇店神器
+  const m = myItem(), S = shop(), M = $('shMenu'); if (!m) return; if (menuId === -1) { menuId = 0; M.hidden = true; return; } menuId = -1; M.hidden = false; const go = k => () => { menuId = 0; M.hidden = true; act(k, m.id); }, x = m.lv ** 2 + (m.el ? 5 : 0), b = btn(`炼进神器（经验+${x}）`, 'y', go('art')); b.disabled = m.lv < 1 || S.art[0] >= ART_MAX;
+  M.replaceChildren(tag('p', `${WNAME[m.t]}+${m.lv}怎么处理？神器${S.art[0]}级，经验${S.art[1]}/${artNeed(S.art[0])}`), b, btn('换3铁矿', '', go('melt')));
+};
 const goodsIcons = () => GOODS.forEach((g, i) => icon($('goods').children[i].firstChild, (q, w, h) => { q.translate(w / 2, h / 2); q.scale(w / 34, w / 34); if (i === 0) { box(q, '#b9b2ad', 2.6, -13, -6, 26, 12, 4); box(q, '#e6dfda', 0, -9, -3, 14, 3, 1); } else if (i === 1) { poly(q, '#7d8eab', 2.6, [[-13, 6], [-8, -7], [3, -11], [12, -2], [10, 9], [-6, 11]]); poly(q, '#c3cfdf', 0, [[-7, -3], [1, -8], [3, -2], [-4, 2]]); } else drawProp(q, 2); }));
 addEventListener('keydown', e => { if (screen === 'coop' && e.code === 'Space') { e.preventDefault(); if (!e.repeat) coopHit(); } });
