@@ -21,6 +21,7 @@ function rankResult() {
   $('rkR').hidden = false; Sfx.play(up || d > 0 ? 'win' : 'ko');
 }
 function rankDraw() {   // 每帧：该弹结果就弹，画动的图标
+  if (screen === 'menu' && [10, 15, 16].includes(Profile.v.lk[1]) && Math.floor(T * 20) !== RK.ft) { RK.ft = Math.floor(T * 20); meFace(1); }
   if (RK.res) { if (screen === 'menu' || Net.M?.ph === 'wait') { const d = RK.res.v - RK.res.a; toast(`段位分${d < 0 ? '' : '+'}${d}`); RK.res = null; } else if (screen === 'duel' ? T - duelT0 > duelLen() + 1.6 : Date.now() - RK.res.at > 2200) { rankResult(); RK.res = null; } }
   if (!$('rkR').hidden) { if (screen === 'menu' || Net.M?.ph === 'wait') $('rkR').hidden = true; else { const s = RK.show; if (!ECO || !(Math.floor(T * 30) % 2)) { const cn = $('rkRK'); icon(cn, (q, w, h) => { const z = Math.min(1, (T - s.t) * 4), k = z < 1 ? 1.6 - z * .6 : 1 + Math.sin(T * 2.5) * .02; if (s.v >= s.a) rays(q, w / 2, h / 2, w * .55, 12, s.up ? 'rgba(255,190,40,.55)' : 'rgba(255,210,63,.3)', T * .6); q.translate(w / 2, h / 2); q.scale(k * 1.5, k * 1.5); tierArt(q, s.B.t); }); } } }
   if (!$('rank').hidden && screen === 'menu') { const k = $('rkLive'); if (k?.isConnected && (!ECO || !(Math.floor(T * 30) % 2))) icon(k, (q, w, h) => { const s = h / 112; q.translate(w / 2, h / 2); q.scale(s, s); ell(q, '#cdb8ff', 0, 0, 0, 33, 33); q.save(); q.beginPath(); q.arc(0, 0, 33, 0, TAU); q.clip(); q.translate(0, 5); q.scale(.62, .62); drawHead(q, hero, 'happy'); q.restore(); drawRing(q, 16, 0, 0, 35); }); }
@@ -70,11 +71,14 @@ const ART = {
   me: q => { q.translate(0, 4); q.scale(.68, .68); drawHead(q, hero, 'happy'); hatOn(q, hero, Profile.v.lk[2]); }
 };
 const artOn = (cn, k) => { if (cn.clientWidth) icon(cn, (q, w, h) => { const s = Math.min(w / 72, h / 68); q.translate(w / 2, h / 2); q.scale(s, s); q.lineJoin = 'round'; ART[k](q); }); };
-let menuSig = '', menuPg = 0;
+let menuPg = 0;
+function meFace(top) {   // 左上角和“我的”：玩家自己的头像，带着头像框；没登录就用选中的角色
+  if (screen !== 'menu') return; const f = Cloud.token ? Cloud.get('face') : `p:${hero}:0:0`, n = Cloud.token ? Cloud.name : '', r = Profile.v.lk[1]; for (const k of top ? [$('meBtn').firstElementChild] : [$('meBtn').firstElementChild, $('nav').lastElementChild.firstElementChild]) if (k.clientWidth) drawFace(k, f, n, r);
+}
 function menuUI() {   // 顶栏、排位卡片、图标
   const p = Profile.v, L = Me.level(), q = segOf(rpNow(p)); setText('hudL', `${L.n}级 ${L.title}`); $('hudB').style.width = L.now / L.need * 100 + '%'; setText('coinN', String(coins(p)));
   setText('rkS', `S${seaOf(seaNo())}赛季排位赛`); setText('rkN', q.n); setText('rkH', `历史最高 ${segOf(p.rb).n}`); starEl($('rkSt'), q);
-  requestAnimationFrame(() => { if (screen !== 'menu') return; for (const k of ['quick', 'coopBtn', 'solo', 'tower', 'roomBtn']) artOn($(k).firstElementChild, k); [...$('nav').children].forEach((b, i) => artOn(b.firstElementChild, ['play', 'task', 'hub', 'pals', 'guild', 'me'][i])); artOn($('meBtn').firstElementChild, 'me'); if ($('rankBtn').clientWidth) drawTier($('rankBtn').firstElementChild, q.t); if ($('coinB').clientWidth) icon($('coinB').firstElementChild, (q, w, h) => { ell(q, '#ffcf3f', 3, w / 2, h / 2, 11, 11); text(q, '币', w / 2, h / 2, 12, '#8a4a00', { line: 0 }); }); });
+  requestAnimationFrame(() => { if (screen !== 'menu') return; for (const k of ['quick', 'coopBtn', 'solo', 'tower', 'roomBtn']) artOn($(k).firstElementChild, k); [...$('nav').children].forEach((b, i) => i < 5 && artOn(b.firstElementChild, ['play', 'task', 'hub', 'pals', 'guild', 'me'][i])); meFace(); if ($('rankBtn').clientWidth) drawTier($('rankBtn').firstElementChild, q.t); if ($('coinB').clientWidth) icon($('coinB').firstElementChild, (q, w, h) => { ell(q, '#ffcf3f', 3, w / 2, h / 2, 11, 11); text(q, '币', w / 2, h / 2, 12, '#8a4a00', { line: 0 }); }); });
 }
 function menuGo(p) { menuPg = p; document.activeElement?.blur(); $('menu').dataset.p = p; $('menu').scrollTop = 0; for (const b of $('nav').querySelectorAll('[data-p]')) { b.className = +b.dataset.p === p ? 'on' : ''; b.setAttribute('aria-pressed', +b.dataset.p === p); } shelf(); home(); if (Cloud.token && typeof meUI === 'function') meUI(); }
 for (const b of $('nav').querySelectorAll('[data-p]')) b.onclick = () => { Sfx.play('tap'); menuGo(+b.dataset.p); };

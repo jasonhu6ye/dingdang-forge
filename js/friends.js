@@ -87,7 +87,7 @@ $('frAdd').onsubmit = async e => { e.preventDefault(); const n = $('frName').val
 /* ---------- 我的头像和ID ---------- */
 let newFace = null;   // 正在挑、还没换上的头像
 function meUI() {
-  const mine = Cloud.get('face'), f = newFace || mine; drawFace($('acFace'), mine, Cloud.name); if ($('acct').hidden) return; drawFace($('faceBig'), f, Cloud.name); const p = okFace(f) ? f.split(':') : ['p', '-1', '-1', '0'], pic = p[0] === 'i';
+  const mine = Cloud.get('face'), f = newFace || mine; drawFace($('acFace'), mine, Cloud.name); typeof meFace === 'function' && meFace(); if ($('acct').hidden) return; drawFace($('faceBig'), f, Cloud.name); const p = okFace(f) ? f.split(':') : ['p', '-1', '-1', '0'], pic = p[0] === 'i';
   [...$('faceH').children].forEach((b, i) => b.className = !pic && +p[1] === i ? 'on' : ''); [...$('faceC').children].forEach((b, i) => b.className = !pic && +p[2] === i ? 'on' : ''); [...$('faceF').children].forEach((b, i) => b.className = +(pic ? p[1] : p[3]) === i ? 'on' : ''); $('faceOk').disabled = !newFace || newFace === mine || acctBusy;
 }
 function setPick(k, v) { const f = newFace || Cloud.get('face'), p = okFace(f) ? f.split(':') : ['p', '0', '0', '0']; if (p[0] === 'i' && k === 3) newFace = `i:${v}:` + f.slice(4); else { const q = p[0] === 'i' ? ['p', '0', '0', p[1]] : p; q[k] = v; newFace = q.slice(0, 4).join(':'); } meUI(); }
