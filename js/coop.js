@@ -8,6 +8,7 @@ const setSaved = s => Shop.set({ at: Math.max(Date.now(), Shop.v.at + 1), s: s ?
 
 function startCoop(cont) {
   const old = cont && savedShop(); SH = old || newShop(); SH.items = SH.items.filter(i => !i.ord); SH.items.forEach(i => i.by = ''); Object.assign(SH, { boost: null, cd: {}, res: {}, ack: {}, orders: [] }); helpT.fill(0); openDay(SH, crew());
+  const gf = Math.min(5, Profile.v.giftIn - Profile.v.giftUse); if (gf > 0) { SH.ore += gf * 5; SH.gem += gf; Profile.set({ giftUse: Profile.v.giftUse + gf }); setTimeout(() => toast(`拆了${gf}个好友礼包：铁矿+${gf * 5}，魔晶+${gf}`), 2600); }
   Net.M = { ...Net.M, id: 1 + rnd(1e6), ph: 'coop', pl: [], res: null, left: 0, tw: 0, shop: packShop(SH) }; onM(Net.M);
 }
 function enterCoop() {   // onM 切到开店时调用

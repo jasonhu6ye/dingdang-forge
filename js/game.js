@@ -52,7 +52,7 @@ function show(s) {
   if (s === 'coop') requestAnimationFrame(goodsIcons);
   Sfx.setMode(s === 'forge' ? 'fight' : 'menu');
 }
-let toastT; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 2200); }
+let waitCode = '', toastT; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 2200); }
 function setText(id, s) { const e = $(id); if (e.textContent !== s) e.textContent = s; }
 
 /* ---------- 房间 ---------- */
@@ -327,7 +327,7 @@ function dom() {
   const M = Net.M; if (!M || screen === 'menu') return;
   if (screen === 'wait') {
     [...$('modes').children].forEach((b, i) => { b.className = i === (M.md | 0) ? 'on' : ''; b.disabled = !Net.host; b.setAttribute('aria-pressed', i === (M.md | 0)); }); setText('mdD', mode().d);
-    const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : '开始锻造');
+    const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; $('frInv').hidden = !window.DD_CLOUD || !Cloud.token; if (!$('frInv').hidden && waitCode !== Net.code) { waitCode = Net.code; Pals.poll(); } waitPals(); const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : '开始锻造');
     setText('botN', `电脑对手 ${roster(M).filter(isBot).length} 个`); $('start').disabled = n < 2 && !co; $('bm').disabled = !M.bn; $('bp').disabled = n >= 4;
     setText('waitNote', Net.host && co ? (n < 2 ? '一个人也能开，朋友可以随时进来帮忙' : `${n} 位合伙人就位`) : Net.host ? (n < 2 ? '等朋友进来，或者加个电脑对手' : `${n} 人就位，随时可以开锤`) : '等房主开始');
   }

@@ -30,7 +30,7 @@ const Cloud = {
   },
   later(ms = 3000) { if (this.token && !this.timer) this.timer = setTimeout(() => this.sync(), ms); },
   begin(r) { this.name = r.name; if (r.token) { this.token = r.token; this.keep('token', r.token); } this.keep('owner', r.name); this.rev = r.rev; this.sent = ''; this.take(r.data); return this.sync(); },
-  wipe() { for (const k in this.stores) { const s = this.stores[k]; s.v = s.tidy({}); this.keep(k); s.onChange?.(); } this.keep('wins'); this.keep('games'); },
+  wipe() { for (const k in this.stores) { const s = this.stores[k]; s.v = s.tidy({}); this.keep(k); s.onChange?.(); } this.keep('wins'); this.keep('games'); this.keep('face'); this.keep('fv'); Pals.d = null; Pals.faces.clear(); $('frN').hidden = true; },
   async init() {
     for (const k in this.stores) this.stores[k].hook = () => this.later();
     if (!this.cfg) return acctUI(); $('acName').value = this.get('owner'); this.name = this.get('owner'); this.token = this.get('token'); acctUI(); if (!this.token) return;
@@ -50,7 +50,7 @@ let acctBusy = false, acctSure = '', delAsk = false;
 function acctUI() {
   const on = !!Cloud.token; $('acBtn').hidden = !Cloud.cfg; if (!Cloud.cfg) return;
   if (gated()) $('acct').hidden = false; $('acX').hidden = gated(); if (on) $('acSkip').hidden = true;
-  setText('acBtn', on ? Cloud.name : '登录存进度'); setText('acT', on ? Cloud.name : gated() ? '先登录或注册' : '登录账号'); $('acIn').hidden = on; $('acOut').hidden = !on; $('acName').hidden = on;
+  $('frBtn').hidden = !on; $('acFace').hidden = !on; if (on) typeof meUI === 'function' && meUI(); setText('acBtnT', on ? Cloud.name : '登录存进度'); setText('acT', on ? Cloud.name : gated() ? '先登录或注册' : '登录账号'); $('acIn').hidden = on; $('acOut').hidden = !on; $('acName').hidden = on;
   setText('acState', on ? Cloud.state : ''); $('acDelBox').hidden = !delAsk; for (const b of $('acct').querySelectorAll('button:not(#acX)')) b.disabled = acctBusy;
 }
 const acctMsg = s => setText('acMsg', s);
@@ -62,7 +62,7 @@ function acctIn(kind) {
   if (other && acctSure !== name) { acctSure = name; return acctMsg(`本机还留着“${own}”的进度，换账号会清掉没上传的部分。再点一次确定`); }
   acctDo(async () => {
     const r = await Cloud.call(kind, { p_name: name, p_pass: pass }); if (r.err) return ACCT_ERR[r.err] || '没成功，稍后再试';
-    if (other) Cloud.wipe(); $('acPass').value = ''; acctSure = ''; await Cloud.begin(r); return kind === 'register' ? other ? '注册好了，从头开始' : '注册好了，本机进度已带进账号' : '登录成功，进度已合并';
+    if (other) Cloud.wipe(); $('acPass').value = ''; acctSure = ''; await Cloud.begin(r); Pals.start(); return kind === 'register' ? other ? '注册好了，从头开始' : '注册好了，本机进度已带进账号' : '登录成功，进度已合并';
   });
 }
 $('acBtn').onclick = () => { acctMsg(''); delAsk = false; if (Cloud.token) Cloud.sync(); else if (!$('acName').value) $('acName').value = Cloud.get('owner'); $('acct').hidden = false; acctUI(); };
@@ -79,4 +79,3 @@ $('acDelOk').onclick = () => acctDo(async () => {
   const r = await Cloud.call('delete', { p_token: Cloud.token, p_pass: $('acDelP').value }); if (r.err) return r.err === 'wrong' ? '密码不对' : ACCT_ERR[r.err] || '没成功';
   Cloud.drop(); Cloud.wipe(); Cloud.keep('owner'); Cloud.name = ''; delAsk = false; return '账号和云端进度已删除';
 });
-Cloud.init();

@@ -33,10 +33,10 @@ const Gallery = new Store('gallery', o => {
 }, (a, b) => ({ items: [...a.items, ...b.items] }));
 // 档案：数字只增不减，合并时取大；每日任务按日期，日期新的为准
 const Profile = new Store('profile', o => ({
-  hits: num(o.hits), broke: num(o.broke), games: num(o.games), wins: num(o.wins), best: num(o.best, 15), quests: num(o.quests), tower: num(o.tower, 20), shop: num(o.shop, 999), orders: num(o.orders), big: num(o.big), thief: num(o.thief),
+  hits: num(o.hits), broke: num(o.broke), games: num(o.games), wins: num(o.wins), best: num(o.best, 15), quests: num(o.quests), tower: num(o.tower, 20), shop: num(o.shop, 999), orders: num(o.orders), big: num(o.big), thief: num(o.thief), giftIn: num(o.giftIn), giftUse: num(o.giftUse), gave: num(o.gave), pals: num(o.pals, 999),
   dex: [0, 1, 2, 3, 4, 5].map(i => num(o.dex?.[i], 63)), day: /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '', dq: [0, 1, 2].map(i => num(o.dq?.[i], 9999))
 }), (a, b) => {
-  const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests', 'tower', 'shop', 'orders', 'big', 'thief']) r[k] = Math.max(a[k], b[k]);
+  const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests', 'tower', 'shop', 'orders', 'big', 'thief', 'giftIn', 'giftUse', 'gave', 'pals']) r[k] = Math.max(a[k], b[k]);
   r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
   r.dq = a.day === b.day ? a.dq.map((v, i) => Math.max(v, b.dq[i])) : (a.day > b.day ? a : b).dq; return r;
 });
@@ -50,7 +50,8 @@ const MEDALS = [ // 名字, 条件说明, 兵器, 品阶, 进度, 目标
   ['神兵', '敲出+13', 4, 5, p => p.best, 13], ['登顶', '敲出满级+15', 0, 5, p => p.best, 15], ['常胜', '赢下10局', 1, 4, p => p.wins, 10], ['碎碎平安', '敲碎50个', 5, 3, p => p.broke, 50],
   ['登塔', '百炼塔过5层', 2, 2, p => p.tower, 5], ['塔主', '百炼塔过20层', 0, 5, p => p.tower, 20], ['老铁匠', '累计敲500锤', 1, 5, p => p.hits, 500], ['收藏家', '图鉴点亮15格', 4, 4, p => p.dex.reduce((a, v) => a + [1, 2, 3, 4, 5].filter(i => v >> i & 1).length, 0), 15],
   ['开张', '开店交第1单', 1, 1, p => p.orders, 1], ['老主顾', '累计交30单', 5, 3, p => p.orders, 30], ['金字招牌', '店铺撑过5天', 3, 4, p => p.shop, 5], ['百年老店', '店铺撑过10天', 4, 5, p => p.shop, 10],
-  ['大单王', '完成5个大委托', 0, 4, p => p.big, 5], ['神捕', '抓住5个小偷', 3, 3, p => p.thief, 5]
+  ['大单王', '完成5个大委托', 0, 4, p => p.big, 5], ['神捕', '抓住5个小偷', 3, 3, p => p.thief, 5],
+  ['好伙伴', '有3个好友', 2, 2, p => p.pals, 3], ['热心肠', '给好友送礼20次', 5, 4, p => p.gave, 20]
 ];
 const Me = {
   day() { const p = Profile.v, d = today(); return p.day === d ? p.dq : [0, 0, 0]; },
