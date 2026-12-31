@@ -5,7 +5,7 @@ const Cloud = {
   get(k) { try { return localStorage.getItem('dd_' + k) || ''; } catch (e) { return ''; } },
   keep(k, v) { try { v ? localStorage.setItem('dd_' + k, v) : localStorage.removeItem('dd_' + k); } catch (e) {} },
   async call(fn, body) {
-    const r = await fetch(this.cfg.url.replace(/\/+$/, '') + '/rest/v1/rpc/dd_' + fn, { method: 'POST', headers: { apikey: this.cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
+    const r = await fetch(this.cfg.url.replace(/\/+$/, '') + '/rest/v1/rpc/dd_' + fn, { method: 'POST', headers: { apikey: this.cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(/^(cover|mom)/.test(fn) ? 60000 : 12000) });
     if (!r.ok) throw Error('http ' + r.status); return await r.json() || {};
   },
   pack() { const o = {}; for (const k in this.stores) o[k] = this.stores[k].v; if (o.profile.pic && new Blob([JSON.stringify(o)]).size > 29000) o.profile = { ...o.profile, pic: '' }; return o; },

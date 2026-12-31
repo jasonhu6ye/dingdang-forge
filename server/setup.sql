@@ -475,34 +475,70 @@ begin
 end $$;
 
 -- ---------- 主页封面 ----------
--- 一张照片，或者视频取出来的一组小图加一小段原声；h 是要不要显示角色。只有自己和好友看得到
+-- 一张照片，或者视频取出来的一组小图加一小段原声；h 存显示角色、铺满、位置。只有自己和好友看得到
 alter table forge.users add column if not exists cv bigint not null default 0;                -- 封面版本，0 是没有
 create table if not exists forge.covers (uid bigint primary key references forge.users(id) on delete cascade, f jsonb not null, h int not null default 0);
 alter table forge.covers enable row level security;
+-- 完整视频放在存储桶 ddcover 里，文件名是随机的32位；st：up 等着上传，on 正在用，dead 换下来等着删
+create table if not exists forge.vids (v text primary key, uid bigint references forge.users(id) on delete set null, st text not null default 'up', made timestamptz not null default now());
+alter table forge.vids enable row level security;
+alter table forge.covers add column if not exists v text;
+-- 换下来、还没删掉的旧视频
+create or replace function forge.vid_old(p_uid bigint) returns jsonb language plpgsql set search_path = '' as $$
+declare r jsonb;
+begin
+  if to_regclass('storage.objects') is null then return '[]'; end if;
+  execute 'select coalesce(jsonb_agg(x.v), ''[]'') from forge.vids x where x.uid = $1 and x.st = ''dead'' and exists(select 1 from storage.objects o where o.bucket_id = ''ddcover'' and o.name = x.v)' into r using p_uid; return r;
+end $$;
+-- 存储的权限检查：只有刚领到的文件名能传，只有换下来的能删
+create or replace function public.dd_vid_ok(p_v text, p_st text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists(select 1 from forge.vids where v = p_v and st = p_st and (st <> 'up' or made > now() - interval '1 hour'))
+$$;
+create or replace function public.dd_cover_vid(p_token text, p_act text, p_v text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me bigint := forge.who(p_token); n text; c bigint := floor(extract(epoch from clock_timestamp()) * 10);
+begin
+  if me is null then return '{"err":"auth"}'; end if; perform 1 from forge.users where id = me for update;
+  if p_act = 'new' then
+    if (select count(*) from forge.vids where uid = me and made > now() - interval '1 day') >= 20 then return '{"err":"many"}'; end if;
+    update forge.vids set st = 'dead' where uid = me and st = 'up'; n := encode(extensions.gen_random_bytes(16), 'hex'); insert into forge.vids(v, uid) values (n, me);
+    return jsonb_build_object('v', n, 'del', forge.vid_old(me));
+  end if;
+  update forge.vids set st = 'on' where v = p_v and uid = me and st = 'up'; if not found then return '{"err":"cover"}'; end if;
+  update forge.covers set v = p_v where uid = me; if not found then update forge.vids set st = 'dead' where v = p_v; return '{"err":"cover"}'; end if;
+  update forge.users set cv = c where id = me; return jsonb_build_object('cv', c);
+end $$;
+do $$ begin
+  if to_regclass('storage.objects') is null then return; end if;
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values ('ddcover', 'ddcover', true, 52428800, array['video/*'])
+    on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+  drop policy if exists ddcover_up on storage.objects; create policy ddcover_up on storage.objects for insert to anon with check (bucket_id = 'ddcover' and public.dd_vid_ok(name, 'up'));
+  drop policy if exists ddcover_see on storage.objects; create policy ddcover_see on storage.objects for select to anon using (bucket_id = 'ddcover' and public.dd_vid_ok(name, 'dead'));
+  drop policy if exists ddcover_del on storage.objects; create policy ddcover_del on storage.objects for delete to anon using (bucket_id = 'ddcover' and public.dd_vid_ok(name, 'dead'));
+exception when others then raise notice '完整视频没开通：%', sqlerrm; end $$;
 create or replace function public.dd_cover_set(p_token text, p_f jsonb, p_h int) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare me bigint := forge.who(p_token); v bigint := floor(extract(epoch from clock_timestamp()) * 10);
 begin
   if me is null then return '{"err":"auth"}'; end if; perform 1 from forge.users where id = me for update;
-  if p_f is null then update forge.covers set h = case when p_h = 1 then 1 else 0 end where uid = me; if not found then return '{"err":"cover"}'; end if;
+  if p_f is null then update forge.covers set h = greatest(0, least(coalesce(p_h, 0), 87)) where uid = me; if not found then return '{"err":"cover"}'; end if;
   elsif jsonb_typeof(p_f) <> 'array' then return '{"err":"cover"}';
-  elsif jsonb_array_length(p_f) = 0 then delete from forge.covers where uid = me; v := 0;
+  elsif jsonb_array_length(p_f) = 0 then delete from forge.covers where uid = me; update forge.vids set st = 'dead' where uid = me and st = 'on'; v := 0;
   else
-    if jsonb_array_length(p_f) > 40 or length(p_f::text) > 640000 or exists(select 1 from jsonb_array_elements_text(p_f) x(s) where s is null or s !~ '^data:(image/jpeg|audio/basic);base64,[A-Za-z0-9+/]+=*$') then return '{"err":"cover"}'; end if;
-    insert into forge.covers values (me, p_f, case when p_h = 1 then 1 else 0 end) on conflict (uid) do update set f = excluded.f, h = excluded.h;
+    if jsonb_array_length(p_f) > 70 or length(p_f::text) > 1700000 or exists(select 1 from jsonb_array_elements_text(p_f) x(s) where s is null or s !~ '^data:(image/jpeg|audio/basic);base64,[A-Za-z0-9+/]+=*$') then return '{"err":"cover"}'; end if;
+    insert into forge.covers(uid, f, h) values (me, p_f, greatest(0, least(coalesce(p_h, 0), 87))) on conflict (uid) do update set f = excluded.f, h = excluded.h, v = null; update forge.vids set st = 'dead' where uid = me and st = 'on';
   end if;
-  update forge.users set cv = v where id = me; return jsonb_build_object('cv', v);
+  update forge.users set cv = v where id = me; return jsonb_build_object('cv', v, 'del', forge.vid_old(me));
 end $$;
 create or replace function public.dd_cover_get(p_token text, p_name text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare me bigint := forge.who(p_token); d bigint; c jsonb;
 begin
   if me is null then return '{"err":"auth"}'; end if; select id into d from forge.users where key = lower(p_name);
   if d is null or not forge.pal(me, d) then return '{"err":"none"}'; end if;
-  select jsonb_build_object('f', x.f, 'h', x.h) into c from forge.covers x where x.uid = d; return jsonb_build_object('c', c);
+  select jsonb_build_object('f', x.f, 'h', x.h, 'v', x.v) into c from forge.covers x where x.uid = d; return jsonb_build_object('c', c);
 end $$;
 
 revoke all on all functions in schema forge from public;
-revoke all on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_guild(text, text, text, int) from public;
+revoke all on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_guild(text, text, text, int) from public;
 grant usage on schema public to anon;
-grant execute on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_guild(text, text, text, int) to anon;
+grant execute on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_guild(text, text, text, int) to anon;
 notify pgrst, 'reload schema';
 select '好了，账号、好友、留言板、公会、恢复码、朋友圈和主页封面都装好了' as 结果;

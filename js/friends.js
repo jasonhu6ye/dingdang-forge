@@ -95,13 +95,30 @@ $('faceH').replaceChildren(...HEROES.map((h, i) => { const b = btn(null, '', () 
 $('faceC').replaceChildren(...FACE_BG.map((x, i) => { const b = btn(null, '', () => setPick(2, i)); b.style.background = x; b.setAttribute('aria-label', `底色${i + 1}`); return b; }));
 $('faceF').replaceChildren(...FACE_FR.map((x, i) => { const b = btn(x[0], '', () => setPick(3, i)); b.style.borderColor = x[1]; b.setAttribute('aria-label', x[0] + '色边框'); return b; }));
 $('faceUp').onclick = () => $('faceFile').click();
-$('faceFile').onchange = async e => {   // 裁成正方形、缩小再存，不会上传原图
+// 上传头像：拖动、放大选范围，也能整张放进去（四周垫模糊底）；缩小再存，不会上传原图
+const FC = { im: null, x: 0, y: 0, z: 1, p: new Map() }, fcMin = () => Math.min(FC.w / FC.h, FC.h / FC.w);   // z 是 1 时短边刚好铺满
+function fcDraw(k, n) { const s = n / Math.min(FC.w, FC.h) * FC.z, a = FC.w * s, b = FC.h * s; fitDraw(k, FC.im, FC.w, FC.h, 0, 0, n, n, false); if (a >= n - 1 || b >= n - 1) k.drawImage(FC.im, n / 2 - a / 2 + FC.x * n, n / 2 - b / 2 + FC.y * n, a, b); }
+function fcUI() {   // 位置不许拖出边
+  const m = Math.min(FC.w, FC.h), lim = v => Math.max(0, (v / m * FC.z - 1) / 2); FC.z = clamp(FC.z, fcMin(), 4); FC.x = clamp(FC.x, -lim(FC.w), lim(FC.w)); FC.y = clamp(FC.y, -lim(FC.h), lim(FC.h)); const lo = Math.log(fcMin()), hi = Math.log(4); $('fcZ').value = (Math.log(FC.z) - lo) / (hi - lo) * 100;
+  icon($('fcK'), (q, w) => { q.imageSmoothingQuality = 'high'; fcDraw(q, w); q.fillStyle = 'rgba(43,26,46,.6)'; q.beginPath(); q.rect(0, 0, w, w); q.arc(w / 2, w / 2, w / 2 - 3, 0, TAU, true); q.fill('evenodd'); q.strokeStyle = '#fff'; q.lineWidth = 3; q.beginPath(); q.arc(w / 2, w / 2, w / 2 - 3, 0, TAU); q.stroke(); });
+}
+{ const k = $('fcK'), P = FC.p, two = () => { const [a, b] = [...P.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+  k.onpointerdown = e => { P.set(e.pointerId, [e.clientX, e.clientY]); try { k.setPointerCapture(e.pointerId); } catch (x) {} };
+  k.onpointermove = e => { const o = P.get(e.pointerId); if (!o) return; const d = P.size === 2 && two(); P.set(e.pointerId, [e.clientX, e.clientY]); const n = P.size * k.clientWidth; FC.x += (e.clientX - o[0]) / n; FC.y += (e.clientY - o[1]) / n; if (d) { const z = two() / d; FC.z *= z; FC.x *= z; FC.y *= z; } fcUI(); };
+  k.onpointerup = k.onpointercancel = e => P.delete(e.pointerId); k.onwheel = e => { e.preventDefault(); FC.z *= Math.exp(-e.deltaY / 400); fcUI(); };
+}
+$('fcZ').oninput = e => { const lo = Math.log(fcMin()), hi = Math.log(4), z = Math.exp(lo + (hi - lo) * e.target.value / 100); FC.x *= z / FC.z; FC.y *= z / FC.z; FC.z = z; fcUI(); };
+$('fcR').onclick = () => { const o = FC.im, k = document.createElement('canvas'); k.width = FC.h; k.height = FC.w; const q = k.getContext('2d'); q.translate(FC.h, 0); q.rotate(Math.PI / 2); q.drawImage(o, 0, 0); Object.assign(FC, { im: k, w: k.width, h: k.height, x: -FC.y, y: FC.x }); fcUI(); };
+$('fcA').onclick = () => { FC.z = fcMin(); FC.x = FC.y = 0; fcUI(); }; $('fcB').onclick = () => { FC.z = 1; FC.x = FC.y = 0; fcUI(); }; $('fcX').onclick = () => { $('fcPop').hidden = true; FC.im = null; };
+$('faceFile').onchange = async e => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return; const url = URL.createObjectURL(file);
-  try {
-    const im = new Image(); im.src = url; await im.decode(); const s = Math.min(im.naturalWidth, im.naturalHeight), k = document.createElement('canvas'), fr = okFace(newFace || Cloud.get('face')) ? (newFace || Cloud.get('face')).split(':') : 0; let out = '';
-    for (const [n, q] of [[96, .8], [96, .55], [72, .6], [56, .5]]) { k.width = k.height = n; const c2 = k.getContext('2d'); c2.fillStyle = '#fff'; c2.fillRect(0, 0, n, n); c2.imageSmoothingQuality = 'high'; c2.drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, 0, 0, n, n); out = `i:${fr ? fr[0] === 'i' ? fr[1] : fr[3] : 0}:` + k.toDataURL('image/jpeg', q); if (out.length < 13000) break; }
-    if (!okFace(out)) throw 0; newFace = out; acctMsg('满意就点“换上头像”'); meUI();
-  } catch (x) { acctMsg('这张图片打不开，换一张试试'); } URL.revokeObjectURL(url);
+  try { const im = new Image(); im.src = url; await im.decode(); const z = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), k = document.createElement('canvas'); k.width = Math.max(1, im.naturalWidth * z); k.height = Math.max(1, im.naturalHeight * z); const q = k.getContext('2d'); q.imageSmoothingQuality = 'high'; q.fillStyle = '#fff'; q.fillRect(0, 0, k.width, k.height); q.drawImage(im, 0, 0, k.width, k.height); Object.assign(FC, { im: k, w: k.width, h: k.height, x: 0, y: 0, z: 1 }); FC.p.clear(); $('fcPop').hidden = false; fcUI(); }
+  catch (x) { acctMsg('这张图片打不开，换一张试试'); } URL.revokeObjectURL(url);
+};
+$('fcOk').onclick = () => {
+  const old = newFace || Cloud.get('face'), fr = okFace(old) ? old.split(':') : 0, k = document.createElement('canvas'); let out = '';
+  for (const [n, q] of [[160, .82], [144, .75], [128, .68], [112, .6], [96, .5], [72, .5]]) { k.width = k.height = n; const c2 = k.getContext('2d'); c2.imageSmoothingQuality = 'high'; fcDraw(c2, n); out = `i:${fr ? fr[0] === 'i' ? fr[1] : fr[3] : 0}:` + k.toDataURL('image/jpeg', q); if (out.length < 13000) break; }
+  $('fcPop').hidden = true; FC.im = null; if (!okFace(out)) return acctMsg('这张图片用不了，换一张试试'); newFace = out; meUI(); $('faceOk').click();
 };
 const svcErr = async (fn, body) => { try { return await Cloud.call(fn, { p_token: Cloud.token, ...body }); } catch (e) { if (/http 404/.test(e.message)) return { err: 'old' }; throw e; } };
 $('faceOk').onclick = () => { const f = newFace; if (f) acctDo(async () => { const r = await svcErr('face_set', { p_face: f }); if (r.err) return r.err === 'old' ? '要在 Supabase 再运行一次 setup.sql' : ACCT_ERR[r.err] || '头像没换成'; Cloud.keep('face', f); Cloud.keep('fv', String(r.fv)); newFace = null; return '头像换好了'; }); };

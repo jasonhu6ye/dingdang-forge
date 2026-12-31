@@ -68,7 +68,7 @@ function drawSocial(ids, dt) {
 }
 /* ---------- 按钮 ---------- */
 $('wait').querySelector('.gap').onclick = e => { const G = waitSeats(), i = Math.round((e.clientX - VW / 2) / G.w + (G.cap - 1) / 2), id = roster(Net.M)[i]; if (id) seatHome(id); };
-$('proX').onclick = () => $('pro').hidden = true; $('homeBtn').onclick = $('frMe').onclick = myHome;
+$('proX').onclick = () => { if (CV.big) cvZoom(false); else $('pro').hidden = true; }; $('homeBtn').onclick = $('frMe').onclick = myHome;
 $('chatBtn').onclick = () => { $('chat').hidden = false; chatUI(); }; $('chatX').onclick = () => $('chat').hidden = true;
 $('chatF').onsubmit = e => { e.preventDefault(); if (sendChat($('chatI').value)) $('chatI').value = ''; };
 $('chatQ').replaceChildren(...QUICK.map(s => btn(s, '', () => sendChat(s))));

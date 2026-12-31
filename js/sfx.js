@@ -1,6 +1,6 @@
 // 音效与背景音乐：WebAudio 现场合成，不需要音频文件
 const Sfx = (() => {
-  let clip, ac, out, on = true, timer, step = 0, next = 0, noiseBuf, mode = '';
+  let clip, hold = false, ac, out, on = true, timer, step = 0, next = 0, noiseBuf, mode = '';
   try { on = localStorage.getItem('dd_mute') !== '1'; } catch (e) {}
   function init() {
     if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
@@ -44,7 +44,7 @@ const Sfx = (() => {
   };
   const mel = [0, 0, 4, 0, 7, 0, 9, 7, 4, 0, 2, 4, 0, 0, -3, 0, 0, 0, 4, 0, 7, 0, 12, 9, 7, 0, 4, 2, 4, 0, 0, 0];
   function music() {
-    if (!on || clip || !mode || ac.state !== 'running' || document.hidden) { next = 0; return; }
+    if (!on || clip || hold || !mode || ac.state !== 'running' || document.hidden) { next = 0; return; }
     const d = mode === 'fight' ? .125 : .165; if (!next) next = ac.currentTime + .05;
     while (next < ac.currentTime + .2) {
       const s = step++ % 32, n = mel[s], root = mode === 'fight' ? 294 : 262;
@@ -62,7 +62,7 @@ const Sfx = (() => {
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) loop(); });
   return {
-    loop, get clip() { return clip; }, get now() { return ac ? ac.currentTime : 0; },
+    loop, hush(v) { hold = v; }, get clip() { return clip; }, get now() { return ac ? ac.currentTime : 0; },
     init, play(n) { if (ac && on && ac.state === 'running') try { bank[n](); } catch (e) {} },
     setMode(m) { mode = m; }, get on() { return on; },
     toggle() { init(); on = !on; if (out) out.gain.value = on ? .5 : 0; try { localStorage.setItem('dd_mute', on ? '0' : '1'); } catch (e) {} return on; }
