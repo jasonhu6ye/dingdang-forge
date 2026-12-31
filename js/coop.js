@@ -22,6 +22,18 @@ function act(kind, arg) {
   else { C.a = [...C.a, [seq, kind, arg, C.id]].slice(-8); push(); }
   return seq;
 }
+/* 仓库翻乱了：货堆窗口，点对的东西大家一起算 */
+const MS = { sd: 0, no: 0, mine: new Set(), sig: '', n: 0 };
+function messUI(S) {
+  const M = S.mess, on = !!M && !S.night && MS.no !== M.sd, box = $('messB'); if (box.hidden === on) box.hidden = !on; if (!on) { if (!M && MS.n) { const k = MS.n; MS.n = 0; brag(fdPay({ n: k, mx: 0 })); } return; } if (MS.sd !== M.sd) Object.assign(MS, { sd: M.sd, mine: new Set(), sig: '', n: 0 });
+  const Q = messQ(M), cn = fdCnt(Q, k => M.f.includes(k)); setText('msT', Q.txt); setText('msN', `${cn.reduce((a, v) => a + v, 0)}/${fdNeed(Q)}件，还剩${Math.max(0, Math.ceil(M.left))}秒`); const sig = M.sd + M.f.join() + [...MS.mine].join(); if (sig === MS.sig) return; MS.sig = sig;
+  requestAnimationFrame(() => icon($('msK'), (q, w, h) => { const s = Math.min(w / FDW, h / Q.h); q.translate((w - FDW * s) / 2, 0); Q.it.forEach((x, i) => { if (M.f.includes(i)) return; q.save(); q.translate(x.x * s, x.y * s); q.rotate(x.r); if (MS.mine.has(i)) q.globalAlpha = .3; goodOn(q, x.g, 0, 0, s * .9 * x.z, x.o); q.restore(); }); }));
+}
+$('msK').onpointerdown = e => {
+  const S = shop(), M = S?.mess; if (!M || !C) return; const r = $('msK').getBoundingClientRect(), Q = messQ(M), s = Math.min(r.width / FDW, r.height / Q.h), x = (e.clientX - r.left - (r.width - FDW * s) / 2) / s, y = (e.clientY - r.top) / s; let b = -1, bd = 36; Q.it.forEach((q, i) => { const d = Math.hypot(q.x - x, q.y - y); if (!M.f.includes(i) && !MS.mine.has(i) && d < bd) { bd = d; b = i; } });
+  if (b < 0) return; if (fdHit(Q, fdCnt(Q, k => M.f.includes(k)), b) < 0) { Sfx.play('miss'); return toast('不是这个'); } MS.mine.add(b); MS.n++; Sfx.play('good'); act('tidy', b); coopDom();
+};
+$('msX').onclick = () => { MS.no = MS.sd; $('messB').hidden = true; };
 const saveNight = () => setSaved({ ...packShop(SH), day: SH.day + 1 });
 function pubShop() { if (SH.night && !SH.over) saveNight(); Net.M = { ...Net.M, shop: packShop(SH) }; push(); coopDom(); }
 function hostActs() {   // 房主处理大家发来的动作
@@ -75,7 +87,7 @@ function coopDom() {
     if (B) { const all = B.need.every(x => x[2]), t = tag('div', null, 'stT'); t.append(tag('b', BOSS[B.who] + '的委托'), all ? tag('small', '已完成') : tag('small', String(Math.round(B.pay * (1 + payAdd(S, Net.me)))), 'coin')); $('strip').replaceChildren(t, ...B.need.map((x, i) => { const b = btn(null, 'need' + (x[2] ? ' ok' : ''), () => giveBig(i)), k = document.createElement('canvas'); b.append(k, tag('i', x[2] ? '✓' : '+' + x[1])); b.disabled = !!x[2]; b.setAttribute('aria-label', `委托要${WNAME[x[0]]}+${x[1]}${x[2] ? '，已交' : ''}`); requestAnimationFrame(() => icon(k, (q, w, h) => weaponIcon(q, w, h, x[0], x[1]))); return b; })); }
     else { const t = tag('div', null, 'stT'), W = WARES[mr.k], b = btn(null, 'y', () => { if (mr.k === 2 && shop().items.length >= slots(shop())) return toast('下面的位置满了'); act('deal', mr.k); }); t.append(tag('b', `流浪商人：${W[0]}`), tag('small', W[1])); b.append(tag('span', String(mr.p), 'coin')); b.disabled = S.gold < mr.p; $('strip').replaceChildren(t, b); }
   }); else coopSig.strip = '';
-  $('catch').hidden = !S.th; if (S.th) setText('catch', `${S.th.k ? '泼水' : '抓！'}${S.th.hp}`);
+  messUI(S); $('catch').hidden = !S.th; if (S.th) setText('catch', `${S.th.k ? '泼水' : '抓！'}${S.th.hp}`);
   const buff = [S.guard && `护符${S.guard}`, S.luck && `幸运${S.luck}锤`].filter(Boolean).join(' '); setText('cBuff', buff);
   if (menuId === -1 ? !m || hold || S.night : !S.shelf.some(i => i.id === menuId)) { menuId = 0; $('shMenu').hidden = true; }
   const lv = hold ? hold.lv : m?.lv ?? 0, has = m || hold, full = lv >= 20, up = shopRate(S, lv, Net.me), br = Math.round((100 - up) * shopBreak(S, lv)), dn = 100 - up - br, cost = hitCost(lv), poor = has && S[cost] < 1 && !S.fev, foe = S.foe, gi = cost === 'ore' ? 1 : 2;
@@ -164,6 +176,7 @@ function logNews([, k, w, v]) {
   else if (k === 'theme') { news = { s: `店铺换成了${THEMES[v]?.n || ''}`, t: 0 }; Sfx.play('win'); }
   else if (k === 'fire') { news = { s: '炉子着火了！连点泼水', t: 0, bad: 1 }; Sfx.play('hurt'); } else if (k === 'burnt') { news = { s: `火烧掉了${v}个铁矿！`, t: 0, bad: 1 }; Sfx.play('ko'); } else if (k === 'doused') { news = { s: `${w === 'pet' ? '小黑猫' : n}扑灭了火，奖${v}金币！`, t: 0 }; Sfx.play('win'); floats.push({ s: `+${v}`, t: 0 }); }
   else if (k === 'beat') { news = { s: `赢了${RIVALS[w] || '对手'}，+${v}金币！`, t: 0 }; Sfx.play('win'); brag(Me.record({ beat: 1 })); } else if (k === 'lose') { news = { s: `输给了${RIVALS[w] || '对手'}，口碑-1`, t: 0, bad: 1 }; Sfx.play('ko'); }
+  else if (k === 'mess') { news = { s: '仓库翻乱了！一起找', t: 0, bad: 1 }; Sfx.play('hurt'); } else if (k === 'messno') { news = { s: '没找齐，这单没加钱', t: 0, bad: 1 }; Sfx.play('miss'); } else if (k === 'messok') { news = { s: `仓库收拾好了，+${v}金币！`, t: 0 }; Sfx.play('win'); floats.push({ s: `+${v}`, t: 0 }); }
   else if (k === 'thief') { news = { s: '小偷来了！连点抓住他', t: 0, bad: 1 }; Sfx.play('hurt'); }
   else if (k === 'caught') { news = { s: `${w === 'pet' ? '小黑猫' : n}抓住了小偷，赏金${v}！`, t: 0 }; Sfx.play('win'); floats.push({ s: `+${v}`, t: 0 }); brag(Me.record({ thief: 1 })); }
   else if (k === 'stole') { news = { s: `小偷偷走了${WNAME[w]}+${v}！`, t: 0, bad: 1 }; Sfx.play('ko'); } else if (k === 'purse') { news = { s: v ? `小偷摸走了${v}金币！` : '小偷空手跑了', t: 0, bad: 1 }; Sfx.play('ko'); }

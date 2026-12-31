@@ -27,6 +27,7 @@ function momTag(k, a) {   // 正文里的小卡片
   if (k === 'w') { const [w, lv] = [num(a[0], 14), num(a[1], 20)]; if (!lv) return null; return put((q, W, H) => { rays(q, W / 2, H / 2, W, 10, 'rgba(255,210,63,.45)', .2); weaponIcon(q, W, H, w, lv); }, `+${lv} ${ELEMS[tierOf(lv)].n}${WNAME[w]}`, '我敲出来的展品'); }
   if (k === 'r') { const q = segOf(num(a[0], 99999)); return put((k2, W, H) => { k2.translate(W / 2, H / 2); k2.scale(H / 80, H / 80); tierArt(k2, q.t); }, q.n, 'S' + Math.max(1, num(a[1], 99)) + '赛季段位'); }
   if (k === 'g') { const n = modeName(num(a[0], 99)); if (!n) return null; return put((q, W, H) => { q.translate(W / 2, H / 2); q.scale(H / 70, H / 70); a[1] ? burst(q, 0, 0, 24, '胜', '#ffe04a') : burst(q, 0, 0, 24, '败', '#c9d4e2'); }, n, `${Math.max(2, num(a[3], 9))}人对局，第${Math.max(1, num(a[2], 9))}名`); }
+  if (k === 'd' || k === 'e') { const v = num(a[0], 9999999); if (!v) return null; return put((q, W, H) => goodOn(q, GK[k === 'd' ? 'mail' : 'clock'], W / 2, H / 2, H / 72), k === 'd' ? dSec(v) : `${num(v, 9999)}单`, k === 'd' ? '每日一翻，翻个底朝天' : '无尽，翻个底朝天'); }
   return null;
 }
 const momCards = () => {   // 能放进朋友圈的卡片
@@ -43,7 +44,7 @@ function momCard(x) {
   av.setAttribute('aria-label', `${who}的主页`); av.append(k); requestAnimationFrame(() => k.isConnected && drawFace(k, x.me ? Cloud.get('face') : Pals.faces.get(nm)?.face, nm)); const n0 = btn(who, 'mon', home); t.append(n0);
   if (P.b) { const p = tag('p', P.b), lg = P.b.length > 110 || P.b.split('\n').length > 6; t.append(p); if (lg) { const op = MO.full?.has(x.id); if (!op) p.className = 'cut'; t.append(btn(op ? '收起' : '全文', 'mol', () => { MO.full ||= new Set(); op ? MO.full.delete(x.id) : MO.full.add(x.id); momUI(1); })); } }
   const n = num(x.pics, MOM_N); if (n) { const g = tag('div', null, 'mop n' + n); for (let i = 0; i < n; i++) { const b = btn(null, '', null); b.setAttribute('aria-label', '看大图'); g.append(b); momPic(b, x.id, i); } t.append(g); }
-  for (const c of ['w', 'r', 'g']) if (P[c]) { const m = momTag(c, P[c]); if (m) t.append(m); } if (P.m && MOOD[P.m[0]]) t.append(tag('div', MOOD[P.m[0]], 'mod2'));
+  for (const c of ['w', 'r', 'g', 'd', 'e']) if (P[c]) { const m = momTag(c, P[c]); if (m) t.append(m); } if (P.m && MOOD[P.m[0]]) t.append(tag('div', MOOD[P.m[0]], 'mod2'));
   const L = Array.isArray(x.likes) ? x.likes : [], S = Array.isArray(x.says) ? x.says : [], bar = tag('div', null, 'moa'); bar.append(tag('small', ago$(num(x.ago)))); if (x.me) bar.append(btn(MO.del === x.id ? '确定删除' : '删除', 'mol', () => { if (MO.del !== x.id) { MO.del = x.id; return momUI(1); } MO.del = 0; momDo('del', { p_id: x.id }); })); bar.append(tag('span', null, 'sp'));
   if (MO.pop === x.id) { const m = tag('div', null, 'mom2'), lk = btn(null, '', async () => { MO.pop = 0; if (await momDo('like', { p_id: x.id })) Sfx.play('good'); }), sy = btn(null, '', () => momSayTo(x)); lk.append(momIc('heart', x.liked ? '取消' : '赞')); sy.append(momIc('say', '评论')); m.append(lk, sy); bar.append(m); }
   const dot = btn(null, 'mo2', () => { MO.pop = MO.pop === x.id ? 0 : x.id; momUI(1); }); dot.append(tag('i'), tag('i')); dot.setAttribute('aria-label', '赞和评论'); bar.append(dot); t.append(bar);

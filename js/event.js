@@ -1,12 +1,12 @@
 // 活动页的“今日”和“挑战”：转盘、活跃宝箱、今日推荐模式、长期挑战、签到里程碑。奖励都是装扮币，加到 bonus
 const WHEEL = [[20, 24, '#ffd23f'], [50, 14, '#ff8a2b'], [10, 20, '#8be0cf'], [100, 5, '#e8372c'], [30, 18, '#7ddcff'], [200, 1, '#8a5cff'], [40, 14, '#ff9cc4'], [15, 20, '#bcd97c']];   // [装扮币, 权重, 颜色]
 const CHESTS = [[20, 15], [50, 25], [80, 40], [100, 70]], SIGN_MS = [[3, 30], [14, 120], [60, 400], [100, 800]], MAIN_PAY = 20, MAIN_N = 3;
-const TRACKS = [['千锤百炼', '累计敲锤', p => p.hits, [100, 500, 2000, 5000, 10000], '锤'], ['身经百战', '累计对局', p => p.games, [10, 30, 100, 300, 600], '局'], ['常胜将军', '累计胜利', p => p.wins, [5, 20, 50, 150, 300], '局'], ['越敲越强', '最高强化', p => p.best, [7, 10, 13, 16, 20], '级'], ['步步登高', '百炼塔', p => p.tower, [3, 6, 10, 15, 20], '层'], ['生意兴隆', '合伙开店交单', p => p.orders, [10, 50, 200, 500, 1000], '单'], ['段位之路', '最高段位', p => p.rh, [1, 2, 3, 4, 6], ''], ['人见人爱', '收到的赞', p => p.likes, [3, 10, 30, 60, 100], '个']], TRACK_PAY = [20, 40, 80, 140, 240];
+const TRACKS = [['千锤百炼', '累计敲锤', p => p.hits, [100, 500, 2000, 5000, 10000], '锤'], ['身经百战', '累计对局', p => p.games, [10, 30, 100, 300, 600], '局'], ['常胜将军', '累计胜利', p => p.wins, [5, 20, 50, 150, 300], '局'], ['越敲越强', '最高强化', p => p.best, [7, 10, 13, 16, 20], '级'], ['步步登高', '百炼塔', p => p.tower, [3, 6, 10, 15, 20], '层'], ['生意兴隆', '合伙开店交单', p => p.orders, [10, 50, 200, 500, 1000], '单'], ['段位之路', '最高段位', p => p.rh, [1, 2, 3, 4, 6], ''], ['人见人爱', '收到的赞', p => p.likes, [3, 10, 30, 60, 100], '个'], ['眼明手快', '翻货找对', p => p.zt, [50, 200, 800, 2000, 5000], '件'], ['仓库大掌柜', '闯关星数', p => p.zs.reduce((a, v) => a + v, 0), [10, 40, 80, 130, 180], '星']], TRACK_PAY = [20, 40, 80, 140, 240];
 const EV = { spin: null, ang: 0 };
-const evMain = (d = dayNo()) => CUP_POOL[d * 7 % CUP_POOL.length];
-const evDay = p => p.ad === dayNo() ? p.aq : [0, 0, 0, 0, 0], evGot = p => p.ad === dayNo() ? p.ac : 0;
+const evMain = (d = dayNo()) => { const a = [...CUP_POOL, 15]; return a[d * 7 % a.length]; };
+const evDay = p => p.ad === dayNo() ? p.aq : [0, 0, 0, 0, 0, 0], evGot = p => p.ad === dayNo() ? p.ac : 0;
 const evSpins = p => { const q = evDay(p); return Math.max(0, 1 + (q[1] > 0 ? 1 : 0) - q[3]); };
-const EV_DO = [['签到', 20, p => p.sd >= dayNo(), () => hubTo(0)], ['转一次转盘', 10, p => evDay(p)[3] > 0], ['敲满30锤', 20, p => evDay(p)[2] >= 30], ['打完1局', 15, p => evDay(p)[0] >= 1], ['打完3局', 15, p => evDay(p)[0] >= 3], ['赢下1局', 20, p => evDay(p)[1] >= 1], ['玩今日推荐', 15, p => evDay(p)[4] >= 1]];
+const EV_DO = [['签到', 20, p => p.sd >= dayNo(), () => hubTo(0)], ['转一次转盘', 10, p => evDay(p)[3] > 0], ['敲满30锤', 20, p => evDay(p)[2] >= 30], ['打完1局', 15, p => evDay(p)[0] >= 1], ['打完3局', 15, p => evDay(p)[0] >= 3], ['赢下1局', 20, p => evDay(p)[1] >= 1], ['玩今日推荐', 15, p => evDay(p)[4] >= 1], ['翻一局底朝天', 10, p => evDay(p)[5] >= 1, () => { if (screen === 'menu') { $('hub').hidden = true; denOpen(); } }]];
 const evPts = p => EV_DO.reduce((a, x) => a + (x[2](p) ? x[1] : 0), 0);
 const trackLv = (x, p) => x[3].filter(g => x[2](p) >= g).length;
 const evReady = p => ({ day: evSpins(p) > 0 || CHESTS.some((c, i) => evPts(p) >= c[0] && !(evGot(p) >> i & 1)), sign: newDay() || SIGN_MS.some((m, i) => p.sn >= m[0] && !(p.sb >> i & 1)), track: TRACKS.some((x, i) => trackLv(x, p) > p.tr[i]) });
@@ -38,7 +38,7 @@ function evToday(p, out, cv$, bar) {
   for (const [n1, s, to, art] of L) { const e = btn(null, 'evl', to), x = tag('div'); e.disabled = !inMenu; x.append(tag('b', n1), tag('small', s)); e.append(cv$(art), x, tag('span', '去看看')); out.push(e); }
 }
 function evTracks(p, out, bar) {
-  const all = TRACKS.reduce((a, x) => a + trackLv(x, p), 0), can = TRACKS.map((x, i) => trackLv(x, p) - p.tr[i]).some(v => v > 0); out.push(tag('p', `八条长期挑战，每条五级，已完成${all}/${TRACKS.length * 5}。`));
+  const all = TRACKS.reduce((a, x) => a + trackLv(x, p), 0), can = TRACKS.map((x, i) => trackLv(x, p) - p.tr[i]).some(v => v > 0); out.push(tag('p', `十条长期挑战，每条五级，已完成${all}/${TRACKS.length * 5}。`));
   if (can) out.push(btn('一键领取', 'r', () => { const p = Profile.v, tr = p.tr.slice(); let v = 0; TRACKS.forEach((x, i) => { for (const l = trackLv(x, p); tr[i] < l; tr[i]++) v += TRACK_PAY[tr[i]]; }); if (v) evPay({ tr }, v, '挑战奖励'); }));
   TRACKS.forEach((x, i) => { const v = x[2](p), l = trackLv(x, p), wait = l > p.tr[i], k = Math.min(4, wait ? p.tr[i] : l), g = x[3][k], full = l === 5 && !wait, e = tag('div', null, 'evt' + (wait ? ' on' : full ? ' ok' : '')), h = tag('div'), st = tag('div', null, 'stars'), nm = y => i === 6 ? TIERS[Math.min(y, TIERS.length - 1)][0] : `${y}${x[4]}`; for (let j = 0; j < 5; j++) st.append(tag('i', '★', j < l ? 'on' : '')); h.append(tag('b', x[0]), st); e.append(h, tag('span', full ? `全部完成，${x[1]}${nm(v)}` : `${x[1]}${i === 6 ? '到' : ''}${nm(g)}，现在${nm(v)}`), tag('em', full ? '已领完' : wait ? `可以领${TRACK_PAY[k]}币` : `奖${TRACK_PAY[k]}币`), bar(full ? 1 : v / g)); out.push(e); });
 }

@@ -4,7 +4,7 @@ const weekNo = d => Math.floor((dayNo(d) + 3) / 7), S1 = 2026 * 12 + 11;
 // 赛季：每季180天，S1 从2026年12月31日开始
 const SEA_DAYS = 180, SEA_AT = Date.UTC(2026, 11, 31) / 864e5, seaNo = (d = new Date()) => S1 + Math.max(0, Math.floor((dayNo(d) - SEA_AT) / SEA_DAYS)), seaOf = n => Math.max(1, n - S1 + 1), seaLeft = () => SEA_DAYS - (Math.max(0, dayNo() - SEA_AT)) % SEA_DAYS;
 const SIGN = [20, 30, 40, 50, 60, 80, 150];   // 连签第1到7天给的装扮币，之后循环
-const WEEK = [['敲满200锤', 200], ['打完10局', 10], ['赢下4局', 4], ['敲出一件+10', 1], ['开店交15单', 15], ['签到5天', 5]], WEEK_PAY = 40, WEEK_ALL = 120;
+const WEEK = [['敲满200锤', 200], ['打完10局', 10], ['赢下4局', 4], ['敲出一件+10', 1], ['开店交15单', 15], ['签到5天', 5], ['翻货找对100件', 100]], WEEK_PAY = 40, WEEK_ALL = 120;
 const TIERS = [['青铜', 0, '#c98a5a'], ['白银', 100, '#c9d4e2'], ['黄金', 250, '#ffcf3f'], ['铂金', 450, '#7fe3d4'], ['钻石', 700, '#7fb8ff'], ['大师', 1000, '#c08bff'], ['王者', 1400, '#ff6b5a'], ['传说', 2000, '#ff7ad9']];
 const tierAt = p => TIERS.reduce((a, t, i) => p >= t[1] ? i : a, 0);
 // 前六个大段各分 III、II、I 三小段，每小段三颗星；王者和传说只数星，每25分一颗

@@ -21,9 +21,16 @@ const MODES = [
   { n: '拍卖会', d: '暗中出价抢装备，几个人撞价就作废', b: 1, s: 120, pg: 2, h: '每人100金币，每回合再发10金币，共8件装备，暗中出价。最高价拿走，几个人出一样的价就都作废。装备几级得几分，第2件同种武器多5分，第3件起多10分。每3件有一个神秘箱，可能是+1也可能是+20。最后一件压轴，得分双倍。剩下的每10金币算1分。' },
   { n: '淘汰赛', d: '每隔几锤，等级最低的人出局', b: 1, s: 120, pg: 3, h: '每人一件+3的装备，同时选轻锤、重锤或拼命锤，每3锤等级最低的出局，剩两个人时敲4锤。每人能使坏一次，让领先的人退2级。出局的人变成幽灵，每一锤都能投票：推一把最低的人升1级，或者绊一脚让领先的人退1级。' },
   { n: '锦标赛', d: '连打三场不同模式，总分最高夺冠', b: 1, s: 120, cup: 1, h: '抽三种不同的模式连着打，每场第一名得10分，后面依次得7、5、3、2、1分。三场打完，总分最高的是冠军，另外拿80装扮币，其他人拿20。平分就并列冠军。' },
-  { n: '节日赛', d: '节日和周末才开，三成机会连升2级', b: 8, s: 90, up: 8, crit: .3, spr: 10, bg: 10, fest: 1, h: '节日和周六周日才开。每人8个胚子，90秒，成功率加8%，每次敲中有三成机会直接升2级。节日期间打满3局，送限定装扮和100装扮币。' }
+  { n: '节日赛', d: '节日和周末才开，三成机会连升2级', b: 8, s: 90, up: 8, crit: .3, spr: 10, bg: 10, fest: 1, h: '节日和周六周日才开。每人8个胚子，90秒，成功率加8%，每次敲中有三成机会直接升2级。节日期间打满3局，送限定装扮和100装扮币。' },
+  { n: '排位赛', d: '', b: 10, s: 120, hide: 1, h: '' },
+  { n: '抢单赛', d: '同样的货堆各找各的，五单拼总分', b: 1, s: 120, cap: 6, who: '2到6人', h: '所有人面前是一模一样的货堆，各找各的，共5单。找对一件10分，连着找对分更高。最先找齐的三个人另加30、20、10分，第一个找齐以后，其他人还有6秒。最后一单双倍。' },
+  { n: '抢货赛', d: '大家翻同一堆，被别人拿走就没了', b: 1, s: 120, cap: 4, who: '2到4人', h: '所有人翻同一堆货，谁先点到就归谁，被拿走就没了。每件10分，每单抢得最多的人另加20分。共5单，最后一单双倍。' },
+  { n: '翻货淘汰', d: '每一轮最慢的人出局', b: 1, s: 120, cap: 6, who: '3到6人', h: '每一轮最慢找齐的人出局，留到最后的人赢。出局以后还能扔捣乱牌，给场上的人添乱。' },
+  { n: '组队翻货', d: '两队对抗，队友分头找', b: 1, s: 120, cap: 6, who: '4到6人', h: '分成红蓝两队，每队一堆货，队友分头找，进度算在一起。先找齐的队每人加30分，两队总分比高低。共5单，最后一单双倍。' },
+  { n: '你说我找', d: '一个人描述，其他人找，合作过关', b: 1, s: 120, cap: 4, who: '2到4人', h: '轮流当掌柜。掌柜只看得到要找什么，用词告诉大家它是什么样，不能说名字。其他人只看得到货堆，点错扣2秒。平均每回合找到3件就过关，最高三颗星。' },
+  { n: '翻仓打妖王', d: '一起找齐东西，丢过去打妖王', b: 1, s: 120, cap: 4, who: '1到4人', h: '大家一起翻一堆货，找齐就丢过去打妖王一下，找得快打两下。妖王会不停使坏。10单内把它打跑就赢，三次没找齐就输。' }
 ];
-const capOf = md => MODES[md]?.coop ? 4 : 6, capM = M => M?.rk ? RANK_N : capOf(M?.md);   // 各模式最多几个人
+const capOf = md => MODES[md]?.cap || (MODES[md]?.coop ? 4 : 6), capM = M => M?.rk ? RANK_N : capOf(M?.md);   // 各模式最多几个人
 // 百炼塔：单人闯关，每层在限定胚子和时间内敲出目标等级；每逢5的倍数是失败必碎的险关
 const FLOORS = 20;
 const floorOf = f => { const dead = f % 5 === 0; return { n: `百炼塔 第${f}层`, b: dead ? 8 : [8, 6, 7][f % 3], s: 75, goal: dead ? 4 + f / 5 : Math.min(11, 4 + Math.floor(f * .36)), up: dead ? 10 : 0, dead: dead ? 1 : 0 }; };
@@ -67,10 +74,10 @@ const nick = () => clean($('nick').value) || '无名铁匠';
 
 /* ---------- 界面切换 ---------- */
 function show(s) {
-  screen = s; document.body.dataset.s = s; for (const x of ['menu', 'wait', 'forge', 'duel', 'coop', 'bomb', 'party']) $(x).hidden = x !== s;
+  screen = s; document.body.dataset.s = s; for (const x of ['menu', 'wait', 'forge', 'duel', 'coop', 'bomb', 'party', 'den', 'find']) $(x).hidden = x !== s; if (s !== 'den') $('fMap').hidden = $('dRule').hidden = true;
   if (s === 'menu') { shelf(); home(); } else $('roomBox').hidden = $('rank').hidden = true;
   if (s === 'coop') requestAnimationFrame(goodsIcons); if (s === 'bomb') requestAnimationFrame(bombIcons);
-  Sfx.setMode(s === 'forge' || s === 'bomb' || s === 'party' ? 'fight' : 'menu');
+  Sfx.setMode(s === 'forge' || s === 'bomb' || s === 'party' || s === 'find' ? 'fight' : 'menu');
 }
 let waitCode = '', toastT; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 2200); }
 function setText(id, s) { const e = $(id); if (e.textContent !== s) e.textContent = s; }
@@ -102,7 +109,7 @@ async function enter(code, create) {
 const code4 = () => String(1000 + rnd(9000));
 function leave() {
   dropBack();
-  Net.leave(); F = null; SH = C = null; key = ''; bots = {}; solo = false; show('menu'); lobbyUI();
+  const dn = DEN.from || isDen(Net.M?.md); Net.leave(); F = null; SH = C = null; key = ''; bots = {}; solo = false; dn ? denOpen() : show('menu'); lobbyUI();
   try { history.replaceState(null, '', '#'); } catch (e) { location.hash = ''; }
 }
 Net.onEnd = () => { const c0 = Net.code; toast('和房间断开了'); leave(); if (c0) keepBack(c0); };
@@ -131,7 +138,7 @@ function stat(id) {   // 某人在本局的锻造状态
 function startMatch() {
   if (mode().cup) { const q = cupDraw(); Net.M = { ...Net.M, cup: { r: 0, q, p: {}, id: 1 + rnd(1e6) }, md: q[0] }; }
   if (mode().coop) return startCoop(!!savedShop());
-  if (Net.M.md === 7) return bombStart(); if (mode().pg != null) return partyStart(); const M = Net.M, pl = roster(M); if (pl.length < 2) return toast('至少要两个人，可以加电脑');
+  if (isDen(Net.M.md)) return findStart(); if (Net.M.md === 7) return bombStart(); if (mode().pg != null) return partyStart(); const M = Net.M, pl = roster(M); if (pl.length < 2) return toast('至少要两个人，可以加电脑');
   const used = new Set(pl.filter(i => !isBot(i)).map(i => info(i).ch)), free = [0, 1, 2, 3, 4, 5].filter(i => !used.has(i)).sort(() => Math.random() - .5);
   Net.M = { ...M, id: 1 + rnd(1e6), ph: 'forge', pl, bc: M.cup?.r > 0 && M.bc.length ? M.bc : [...free, 0, 1, 2, 3, 4].slice(0, 5), left: mode().s, tw: 0, res: null };
   bots = {}; for (const id of pl) if (isBot(id)) bots[id] = newBot();
@@ -148,21 +155,22 @@ function finish() {
   Net.M = { ...M, ph: 'duel', res }; onM(Net.M);
 }
 function onM(m) {   // 收到（或自己产生）新的对局状态
-  if (!['wait', 'forge', 'duel', 'coop', 'bomb', 'party'].includes(m.ph)) return;
+  if (!['wait', 'forge', 'duel', 'coop', 'bomb', 'party', 'find'].includes(m.ph)) return;
   if (!Array.isArray(m.pl) || (m.ph === 'duel' && !Array.isArray(m.res))) return;
   if (!Net.host) m = { ...m, pl: m.pl.slice(0, 6).map(String), res: Array.isArray(m.res) ? m.res.slice(0, 6).map(r => ({ id: String(r.id), nm: clean(r.nm), ch: clamp(r.ch | 0, 0, 5), t: clamp(r.t | 0, 0, 5), lv: clamp(r.lv | 0, -1, CAP), top: clamp(r.top | 0, 0, MAX), left: clamp(r.left | 0, 0, 10), n: clamp(r.n | 0, 0, 999), rk: r.rk | 0 })) : null };
   if (m.ph === 'coop' && !Net.host) { const S = readShop(m.shop); if (!S) return; m = { ...m, shop: S }; }
   if (m.ph === 'bomb' && !Net.host) { const B = readBomb(m.bm, m.pl); if (!B) return; m = { ...m, bm: B }; }
   if (m.ph === 'party' && !Net.host) { const P = readParty(m.py, m.pl); if (!P) return; m = { ...m, py: P }; }
+  if (m.ph === 'find' && !Net.host) { const P = readFind(m.fd, m.pl); if (!P) return; m = { ...m, fd: P }; }
   if (!MODES[m.md]) m = { ...m, md: 0 }; if (!Net.host) m = { ...m, cup: tidyCup(m.cup) };
   if (!solo && m.tw) m = { ...m, tw: 0 };
   Net.M = m;
   const k = m.id + m.ph, isNew = k !== key;
   if (m.ph === 'forge') { const e = Date.now() + clamp(+m.left || 0, 0, 300) * 1000; if (isNew || Math.abs(e - phaseEnd) > 1500) phaseEnd = e; }
-  if (!isNew) { if (m.ph === 'coop') coopDom(); if (m.ph === 'bomb') bombDom(); if (m.ph === 'party') partyDom(); return; } key = k; $('help').hidden = $('rule').hidden = true;
+  if (!isNew) { if (m.ph === 'coop') coopDom(); if (m.ph === 'bomb') bombDom(); if (m.ph === 'party') partyDom(); if (m.ph === 'find') findDom(); return; } key = k; $('help').hidden = $('rule').hidden = true;
   if (m.ph === 'wait') { F = SH = C = null; show('wait'); cupEnd(m); }
   else if (m.ph === 'coop') enterCoop();
-  else if (m.ph === 'bomb') enterBomb(); else if (m.ph === 'party') enterParty();
+  else if (m.ph === 'bomb') enterBomb(); else if (m.ph === 'party') enterParty(); else if (m.ph === 'find') enterFind();
   else if (m.ph === 'forge') { F = m.pl.includes(Net.me) ? newForge(m.id) : null; parts.length = pops.length = 0; for (const x in seenEv) delete seenEv[x]; show('forge'); buildTray(); if (F) { pops.push({ s: '开锤！', t: 0, big: 1, fill: '#ffe04a' }); Sfx.play('go'); toast(m.tw ? `${mode().n}：敲出+${mode().goal}就过关` : `${mode().n}：${mode().d}`); } }
   else { duelT0 = T; duelSfx = 0; parts.length = pops.length = 0; $('endBox').hidden = true; show('duel'); Sfx.play('go'); const me = m.res.find(r => r.id === Net.me); if (me) { const w = me.rk === 1 ? 1 : 0; duelNews = m.tw ? Me.record({}, [0, 0, 0], { tower: w ? m.tw : 0 }) : Me.record({ games: 1, wins: w }, [0, 0, w], { md: m.md, bots: m.pl.filter(isBot).length, r: [...m.res].sort((a, b) => a.rk - b.rk).map(x => [x.nm, x.lv, x.rk, x.id === Net.me ? 1 : 0]) }); } else duelNews = []; }
   push();
@@ -170,9 +178,9 @@ function onM(m) {   // 收到（或自己产生）新的对局状态
 const gone = id => { if (isBot(id) || id === Net.me) return false; const q = Net.players.get(id); return !q || Date.now() - q.seen > 20000; };
 function push() {
   const b = Net.host ? Object.fromEntries(Object.entries(bots).map(([k, v]) => [k, v.pub])) : null;
-  const M = Net.M, B = Net.host && M?.ph === 'bomb' && M.bm; if (B) Net.M = { ...M, bm: packBomb(B) }; const Y = Net.host && M?.ph === 'party' && M.py; if (Y) Net.M = { ...M, py: packParty(Y) }; const be = M?.ph === 'party' ? YV?.be : BV?.be;
-  Net.send({ nm: nick(), ch: hero, ba: BV?.ba && M?.ph === 'bomb' ? BV.ba : null, be: be?.[0] ? be : null, pa: M?.ph === 'party' && YV?.pa ? YV.pa : null, a: C?.a.length ? C.a : null, s: F?.pub || null, b, ...soState() });
-  if (B || Y) Net.M = M;   // 广播取整后的时间，自己留精确的
+  const M = Net.M, B = Net.host && M?.ph === 'bomb' && M.bm; if (B) Net.M = { ...M, bm: packBomb(B) }; const Y = Net.host && M?.ph === 'party' && M.py; if (Y) Net.M = { ...M, py: packParty(Y) }; const Z = Net.host && M?.ph === 'find' && M.fd; if (Z && !solo) Net.M = { ...M, fd: packFind(Z) }; const be = M?.ph === 'party' ? YV?.be : BV?.be;
+  Net.send({ nm: nick(), ch: hero, ba: BV?.ba && M?.ph === 'bomb' ? BV.ba : null, be: be?.[0] ? be : null, pa: M?.ph === 'party' && YV?.pa ? YV.pa : null, fa: M?.ph === 'find' && FV?.fa ? FV.fa : null, a: C?.a.length ? C.a : null, s: F?.pub || null, b, ...soState() });
+  if (B || Y || Z) Net.M = M;   // 广播取整后的时间，自己留精确的
 }
 
 /* ---------- 强化 ---------- */
@@ -263,7 +271,7 @@ setInterval(() => {
   if (document.readyState === 'loading') return; const now = Date.now(), dt = Math.min(1, (now - lastTick) / 1000); if (now - lastTick > 2500) Net.quiet = now + 4000; lastTick = now;
   Net.resolve(); soTick(); const M = Net.M;
   if (M && screen !== 'menu') {
-    if (M.ph === 'coop') coopTick(dt); if (M.ph === 'bomb') bombTick(dt); if (M.ph === 'party') partyTick(dt);
+    if (M.ph === 'coop') coopTick(dt); if (M.ph === 'bomb') bombTick(dt); if (M.ph === 'party') partyTick(dt); if (M.ph === 'find') findTick(dt);
     if (M.ph === 'forge') {
       if (now > phaseEnd) submit(true);
       if (Net.host) {
@@ -359,9 +367,9 @@ function dom() {
   const M = Net.M; if (!M || screen === 'menu') return;
   if (screen === 'wait') {
     rankWait(M); modeTabs(M); [...$('modes').children].forEach((b, i) => { b.className = i === (M.md | 0) ? 'on' : ''; b.disabled = !Net.host; b.setAttribute('aria-pressed', i === (M.md | 0)); }); setText('mdD', mode().d);
-    const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; $('frInv').hidden = !window.DD_CLOUD || !Cloud.token; if (!$('frInv').hidden && waitCode !== Net.code) { waitCode = Net.code; Pals.poll(); } waitPals(); const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co || M.cup?.r > 0 && M.cup.r < CUP_N; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : mode().cup ? '开始锦标赛' : M.cup ? '开始这一场' : '开始锻造');
-    setText('botN', `电脑对手 ${roster(M).filter(isBot).length} 个`); $('start').disabled = n < 2 && !co; $('bm').disabled = !M.bn; $('bp').disabled = n >= capOf(M.md);
-    setText('waitNote', Net.host && co ? (n < 2 ? '一个人也能开，朋友可以随时进来帮忙' : `${n} 位合伙人就位`) : Net.host ? (n < 2 ? '等朋友进来，或者加个电脑对手' : `${n} 人就位，随时可以开锤`) : '等房主开始');
+    const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; $('frInv').hidden = !window.DD_CLOUD || !Cloud.token; if (!$('frInv').hidden && waitCode !== Net.code) { waitCode = Net.code; Pals.poll(); } waitPals(); const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co || M.cup?.r > 0 && M.cup.r < CUP_N; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : mode().cup ? '开始锦标赛' : M.cup ? '开始这一场' : isDen(M.md) ? '开始翻货' : '开始锻造'); $('wait').classList.toggle('dnw', isDen(M.md)); $('ncBtn').hidden = !isDen(M.md) || M.md > 18; $('ncBtn').disabled = !Net.host; setText('ncBtn', M.nc ? '捣乱牌：关，纯比眼力' : '捣乱牌：开');
+    setText('botN', `电脑对手 ${roster(M).filter(isBot).length} 个`); $('start').disabled = n < 2 && !co && !isDen(M.md); $('bm').disabled = !M.bn; $('bp').disabled = n >= capOf(M.md);
+    setText('waitNote', Net.host && co ? (n < 2 ? '一个人也能开，朋友可以随时进来帮忙' : `${n} 位合伙人就位`) : Net.host && isDen(M.md) ? `${n}人就位，${mode().who}，人不够由电脑补` : Net.host ? (n < 2 ? '等朋友进来，或者加个电脑对手' : `${n} 人就位，随时可以开锤`) : '等房主开始');
   }
   if (screen === 'forge') {
     const l = Math.max(0, Math.ceil((phaseEnd - Date.now()) / 1000)); setText('mdNow', mode().n); setText('clock', `${l / 60 | 0}:${String(l % 60).padStart(2, '0')}`); $('clock').className = l <= 15 ? 'hot' : '';
@@ -406,10 +414,10 @@ function drawMenu() {
 }
 function mate(id, x, y, s) { const k = lookOf(id)[3]; if (!k) return; c.save(); c.translate(x, y); c.scale(s, s); drawPet(c, k - 1, T); c.restore(); }   // 跟在脚边的宠物
 function drawWait(dt) {
-  sunburst('#1fa99a', '#35bfae', VW / 2, VH * .3); if (!Net.M) return;   // 并桌的一瞬间还没有新房间
+  const dn = isDen(Net.M?.md); dn ? shelves('#17404a', '#0c2830', 14) : sunburst('#1fa99a', '#35bfae', VW / 2, VH * .3); if (!Net.M) return;   // 并桌的一瞬间还没有新房间
   const r = $('wait').querySelector('.gap').getBoundingClientRect(), y = r.bottom - 28, ids = roster(Net.M), cap = capM(Net.M), w = Math.min(VW, cap > 4 ? 780 : 560) / cap, s = clamp(Math.min(w / 88, r.height / 170), .6, 1.5);
-  ground(y - 8, '#8fe0c8', '#0f6a66');
-  text(c, Net.M?.rk ? '排位赛' : solo ? '单人练习' : '铁匠集合！', VW / 2, r.top + 16, 36, '#ffd23f', { rot: -.04 });
+  dn ? ground(y - 8, '#d9a066', '#0c2830') : ground(y - 8, '#8fe0c8', '#0f6a66');
+  text(c, Net.M?.rk ? '排位赛' : dn ? '翻货集合！' : solo ? '单人练习' : '铁匠集合！', VW / 2, r.top + 16, 36, '#ffd23f', { rot: -.04 });
   for (let i = 0; i < cap; i++) {
     const x = VW / 2 + (i - (cap - 1) / 2) * w, id = ids[i]; c.fillStyle = 'rgba(43,26,46,.28)'; c.beginPath(); c.ellipse(x, y, 32 * s, 9 * s, 0, 0, TAU); c.fill();
     if (!id) { text(c, '空位', x, y - 34 * s, 17, 'rgba(255,255,255,.9)'); continue; }
@@ -516,9 +524,9 @@ function drawDuel(dt) {
 let prev = 0, slow = 16;
 function frame(ms) {
   requestAnimationFrame(frame); if (ECO && ms - prev < 30) return; if (ms - prev < 400) slow = slow * .98 + (ms - prev) * .02; const dt = Math.min(.05, (ms - prev) / 1000 || 0); prev = ms; T += dt;
-  const d = Math.min(ECO ? 1.25 : 2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); if (screen === 'forge') for (const b of $('tray').children) b.dataset.s = ''; VW = w; VH = h; tray(); homeUI(); if (screen === 'menu') { shelf(); home(); } if (screen === 'coop') { coopSig = {}; goodsIcons(); } if (screen === 'bomb') { bSig = ''; bombIcons(); bombDom(); } if (screen === 'party') { ySig = ''; partyDom(); } }
+  const d = Math.min(ECO ? 1.25 : 2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); if (screen === 'forge') for (const b of $('tray').children) b.dataset.s = ''; VW = w; VH = h; tray(); homeUI(); if (screen === 'menu') { shelf(); home(); } if (screen === 'coop') { coopSig = {}; goodsIcons(); } if (screen === 'bomb') { bSig = ''; bombIcons(); bombDom(); } if (screen === 'party') { ySig = ''; partyDom(); } if (screen === 'find') { fdSig = fdTkSig = ''; findDom(); } if (screen === 'den') denUI(); }
   c.setTransform(d, 0, 0, d, 0, 0); c.lineJoin = 'round';
-  if (screen === 'menu') drawMenu(); else if (screen === 'wait') drawWait(dt); else if (screen === 'forge') drawForge(dt); else if (screen === 'coop') drawCoop(dt); else if (screen === 'bomb') drawBomb(dt); else if (screen === 'party') drawParty(dt); else drawDuel(dt);
+  if (screen === 'menu') drawMenu(); else if (screen === 'wait') drawWait(dt); else if (screen === 'forge') drawForge(dt); else if (screen === 'coop') drawCoop(dt); else if (screen === 'bomb') drawBomb(dt); else if (screen === 'party') drawParty(dt); else if (screen === 'den') drawDen(dt); else if (screen === 'find') drawFind(dt); else drawDuel(dt);
   homeDraw(); moreDraw();
 }
 
@@ -527,12 +535,12 @@ const spk = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const sndUI = () => document.querySelectorAll('.snd').forEach(b => b.innerHTML = spk(Sfx.on)); sndUI();
 document.querySelectorAll('.snd').forEach(b => b.onclick = () => { Sfx.toggle(); sndUI(); });
 let quitT = 0;
-document.querySelectorAll('.quit').forEach(b => { b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'; b.onclick = () => { if ((screen === 'forge' || screen === 'coop' || screen === 'bomb' || screen === 'party') && Date.now() - quitT > 2500) { quitT = Date.now(); return toast(rankLive() ? `排位中途离开扣${RANK_QUIT}分，再点一次离开` : '再点一次离开本局'); } rankQuit(); leave(); }; });
+document.querySelectorAll('.quit').forEach(b => { b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'; b.onclick = () => { if ((screen === 'forge' || screen === 'coop' || screen === 'bomb' || screen === 'party' || screen === 'find' && !solo) && Date.now() - quitT > 2500) { quitT = Date.now(); return toast(rankLive() ? `排位中途离开扣${RANK_QUIT}分，再点一次离开` : '再点一次离开本局'); } rankQuit(); leave(); }; });
 addEventListener('pointerdown', () => Sfx.init(), true); addEventListener('keydown', () => Sfx.init(), true);
 const pick = d => { hero = (hero + d + 6) % 6; save('hero', hero); setLook({ ch: hero + 1 }); Sfx.play('tap'); };
 $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);
 $('nick').onchange = () => setNick($('nick').value);
-$('quick').onclick = () => { const r = Net.openRooms().find(r => !r.k); r ? enter(r.c, true) : enter(code4(), 'new'); };
+$('quick').onclick = () => { const r = Net.openRooms().find(r => !r.k && !isDen(r.m)); r ? enter(r.c, true) : enter(code4(), 'new'); };
 $('make').onclick = () => enter(code4(), 'new');
 $('joinBtn').onclick = () => { const v = $('codeIn').value.trim(); /^\d{4}$/.test(v) ? enter(v, false) : toast('请输入四位数字房间码'); };
 $('codeIn').onkeydown = e => { if (e.key === 'Enter') $('joinBtn').click(); };
@@ -552,9 +560,9 @@ for (const e of ['pointerup', 'pointercancel', 'touchend', 'mouseup', 'blur']) a
 $('again').onclick = () => { if (!Net.host) return; if (Net.M.cup) Net.M = cupStep(Net.M); if (Net.M.tw) return startTower(Net.M.tw + (Net.M.res[0].rk === 1 ? 1 : 0)); Net.M = { ...Net.M, id: Net.M.id + 1, ph: 'wait', res: null, pl: [] }; bots = {}; onM(Net.M); };
 $('bye').onclick = leave;
 $('qBtn').onclick = () => $('help').hidden = false; $('hOk').onclick = () => $('help').hidden = true;
-$('modes').replaceChildren(...MODES.map((m, i) => { const b = document.createElement('button'); b.textContent = m.n; b.dataset.g = m.coop ? 2 : m.cup || i >= 7 && i < 12 ? 1 : 0; b.onclick = () => { if (!Net.host || Net.M?.ph !== 'wait') return; if (m.fest && !festOpen()) return toast('节日赛周末和节日才开'); if (people().length > capOf(i)) return toast(`${m.n}最多${capOf(i)}个人`); Net.M = { ...Net.M, md: i, cup: null, bn: Math.min(Net.M.bn, capOf(i) - 1) }; save('mode', i); Sfx.play('tap'); dom(); push(); }; return b; }));
+$('modes').replaceChildren(...MODES.map((m, i) => { const b = document.createElement('button'); b.textContent = m.n; b.dataset.g = m.hide ? 9 : i > 14 ? 3 : m.coop ? 2 : m.cup || i >= 7 && i < 12 ? 1 : 0; b.onclick = () => { if (!Net.host || Net.M?.ph !== 'wait') return; if (m.fest && !festOpen()) return toast('节日赛周末和节日才开'); if (people().length > capOf(i)) return toast(`${m.n}最多${capOf(i)}个人`); Net.M = { ...Net.M, md: i, cup: null, bn: Math.min(Net.M.bn, capOf(i) - 1) }; save('mode', i); Sfx.play('tap'); dom(); push(); }; return b; }));
 const lines = a => a.map(([n, d]) => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = n + '：'; p.append(b, d); return p; });
-$('mdList').replaceChildren(...lines(MODES.filter(m => !m.coop).map(m => [m.n, m.h]))); $('mdD').onclick = () => { setText('ruT', mode().n); setText('ruP', mode().h); $('rule').hidden = false; }; $('ruOk').onclick = () => $('rule').hidden = true; $('prList').replaceChildren(...lines(PROPS));
+$('mdList').replaceChildren(...lines(MODES.filter(m => !m.coop && !m.hide).map(m => [m.n, m.h]))); $('mdD').onclick = () => { setText('ruT', mode().n); setText('ruP', mode().h); $('rule').hidden = false; }; $('ruOk').onclick = () => $('rule').hidden = true; $('prList').replaceChildren(...lines(PROPS));
 $('tower').onclick = () => startTower(Math.min(FLOORS, Profile.v.tower + 1));
 $('sayBtn').onclick = () => { $('says').hidden = !$('says').hidden; };
 $('says').replaceChildren(...SAY.map((x, i) => { const b = document.createElement('button'); b.textContent = x; b.onclick = () => say(i); return b; }));

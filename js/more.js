@@ -4,11 +4,11 @@ const ecoUI = () => setText('ecoBtn', ECO ? '省电模式：开' : '省电模式
 function setEco(v) { ECO = v; save('eco', v ? '1' : ''); ecoUI(); toast(v ? '省电模式开了，画面会简单一些' : '省电模式关了'); }
 $('ecoBtn').onclick = () => setEco(!ECO); ecoUI();
 /* ---------- 模式分类 ---------- */
-let mdTab = -1; const MDG = ['对战', '聚会', '合作'];
+let mdTab = -1; const MDG = ['对战', '聚会', '合作', '翻货'];
 function modeTabs(M) {
   const g = +$('modes').children[M.md | 0].dataset.g, cup = M.cup, run = cup && cup.r < CUP_N, n = people().length; if (!Net.host || mdTab < 0 || modeTabs.md !== M.md) mdTab = g; modeTabs.md = M.md;
-  $('mdTabs').hidden = run || !Net.host; $('modes').hidden = run; [...$('mdTabs').children].forEach((b, i) => { b.className = i === mdTab ? 'on' : ''; b.setAttribute('aria-pressed', i === mdTab); });
-  const best = solo ? [0, 8] : n > 2 ? [7, 9, 12] : [0, 6, 10]; [...$('modes').children].forEach((b, i) => { b.hidden = +b.dataset.g !== mdTab || MODES[i].fest && !festOpen() && M.md !== i; b.dataset.b = best.includes(i) ? '1' : ''; }); cupUI(M);
+  $('mdTabs').hidden = run || !Net.host || !!DEN.from && isDen(M.md); $('modes').hidden = run; [...$('mdTabs').children].forEach((b, i) => { b.className = i === mdTab ? 'on' : ''; b.setAttribute('aria-pressed', i === mdTab); });
+  const best = solo ? [0, 8, 15] : n > 2 ? [7, 9, 12, 15, 17] : [0, 6, 10, 15, 19]; [...$('modes').children].forEach((b, i) => { b.hidden = +b.dataset.g !== mdTab || MODES[i].fest && !festOpen() && M.md !== i; b.dataset.b = best.includes(i) ? '1' : ''; }); cupUI(M);
 }
 $('mdTabs').replaceChildren(...MDG.map((n, i) => btn(n, '', () => { mdTab = i; Sfx.play('tap'); dom(); })));
 /* ---------- 锦标赛 ---------- */
