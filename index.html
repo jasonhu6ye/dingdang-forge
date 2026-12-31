@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>叮当大乱锻</title>
-<meta name="description" content="Q版漫画画风的多人锻造PK网页小游戏。2到4人进同一个房间，每人10个武器胚子，按概率强化，失败会退级或碎掉，最后各选一件作品参赛，等级最高者获胜。支持房间码、快速匹配和单人练习，主页有展品栏、铁匠档案、每日任务、成就和兵器图鉴。Chibi comic multiplayer weapon enhancement forging game.">
+<meta name="description" content="Q版漫画画风的多人锻造PK网页小游戏。2到4人进同一个房间，按概率强化武器胚子，失败会退级或碎掉，等级高者获胜。有六种对战模式、单人闯关百炼塔、道具和炉火事件。支持房间码、快速匹配和单人练习，主页有展品栏、铁匠档案、每日任务、成就和兵器图鉴。Chibi comic multiplayer weapon enhancement forging game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
 <style>
 :root{--ink:#2b1a2e;--y:#ffd23f;--r:#e8372c;--w:#fffaf0;--t:#1fa99a}
@@ -27,7 +27,7 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 .note{font-size:15px;text-align:center;margin:0}
 #rooms{display:flex;gap:8px;overflow-x:auto}#rooms button{flex:none;font-size:16px;min-height:44px;box-shadow:none}
 .code{font-size:44px;line-height:1;letter-spacing:.12em;text-align:center;color:var(--r)}
-#clock{flex:1;align-self:center;text-align:center;font-size:30px;line-height:1;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}#clock.hot{color:#ff6b4a}
+#top{align-self:center;text-align:center;color:#fff;line-height:1}#mdNow{font-size:15px}#clock{text-align:center;font-size:30px;line-height:1;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}#clock.hot{color:#ff6b4a}
 #riv{display:flex;gap:6px;min-height:58px}.rv{flex:1;display:flex;align-items:center;gap:4px;background:var(--w);border:3px solid var(--ink);border-radius:14px;padding:2px 6px 2px 2px;font-size:14px;line-height:1.15}
 .rv canvas{width:44px;height:48px;flex:none}.rv b{font-weight:400;font-size:19px;color:var(--r)}.rv span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv.ok{background:#c9f2d8}.rv.off{opacity:.55}
 #odds{display:flex;height:34px;border:3.5px solid var(--ink);border-radius:12px;overflow:hidden;font-size:15px;color:#fff;background:var(--ink);gap:3px}
@@ -59,6 +59,16 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 .ex.no{border-style:dashed;display:grid;place-items:center;font-size:14px;color:#f3d3b0}
 @media(max-height:720px){#mid{gap:6px}#menu h1{font-size:42px;-webkit-text-stroke-width:9px;margin-top:-50px;pointer-events:none}#menu .sub{font-size:14px}#mid .panel{gap:9px;padding:10px 12px}}
 @media(max-height:610px){#menu .sub{display:none}.ex{height:54px}}
+#wait{overflow-y:auto;scrollbar-width:none}#wait>*{flex-shrink:0}#wait .gap{flex:1 0 135px}#wait .panel{gap:9px;padding:11px 12px}
+#modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-bottom:6px}#modes button{min-height:44px;font-size:18px;box-shadow:none;border-width:3px;border-radius:12px}#modes button:active{transform:none}#modes .on{background:var(--y)}#modes button:disabled{filter:none;opacity:.55}#modes .on:disabled{opacity:1}#mdD{min-height:21px}
+#mdList,#prList{display:grid;gap:4px}#help p b{font-weight:400;color:var(--r)}
+#mid .row button{font-size:18px;padding:4px 4px}
+#props{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#props button{min-height:44px;padding:0 4px;display:flex;align-items:center;justify-content:center;gap:3px;font-size:16px;border-width:3px;border-radius:12px;box-shadow:none;background:#e6dcff}#props canvas{width:30px;height:30px;flex:none}#props .arm{background:var(--y);opacity:1;filter:none}#props .used{opacity:.35}
+#stage{position:relative}#sayBtn{position:absolute;left:0;top:2px;min-height:44px;font-size:16px;padding:0 10px;border-width:3px;box-shadow:none}#says{position:absolute;left:0;top:50px;display:grid;gap:5px;z-index:2}#says button{min-height:44px;font-size:17px;border-width:3px;box-shadow:none}
+.rv.say{background:var(--y)}.rv.goal{justify-content:center;font-size:20px;padding:0 8px}
+#hams{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}#hams button{min-height:0;padding:2px 0 4px;font-size:13px;line-height:1.2;border-width:3px;border-radius:12px;box-shadow:none;background:#ffe9b8}#hams .on{background:var(--y)}#hams canvas{width:100%;height:42px}
+@media(max-height:720px){.code{font-size:34px}#forge{gap:6px}#work{gap:6px!important}#tray button{height:44px}#hit,#sub{min-height:54px}#odds{height:28px}}
+[data-s=forge] #toast{top:98px;font-size:16px;padding:8px 14px;width:max-content}
 </style></head><body>
 <canvas id="cv" aria-label="游戏画面"></canvas>
 
@@ -70,14 +80,14 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
   <div id="shelf" aria-label="我的展品"><span id="shelfT">我的展品</span><div id="show"></div></div>
   <div class="panel">
     <input id="nick" maxlength="6" autocomplete="off" aria-label="你的名字" placeholder="给自己起个名字">
-    <div class="row"><button class="r" id="quick">快速匹配</button><button class="y" id="solo">单人练习</button></div>
+    <div class="row"><button class="r" id="quick">快速匹配</button><button class="y" id="solo">单人练习</button><button class="t" id="tower" style="flex:1.15">百炼塔</button></div>
     <div class="row"><button id="make" style="flex:1.2">创建房间</button><input id="codeIn" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="四位房间码" placeholder="房间码"><button id="joinBtn" style="flex:.8">加入</button></div>
     <div id="rooms" hidden></div>
     <p class="note" id="netNote">正在连接联机大厅…</p>
   </div>
 </div>
 <div class="side" id="sideL">
-  <div class="panel"><h2>铁匠档案</h2><div id="lvRow"><div id="lvN"></div><div><div id="lvT"></div><div class="bar"><i id="lvB"></i></div><small id="lvX"></small></div></div><div id="stats"></div></div>
+  <div class="panel"><h2>铁匠档案</h2><div id="lvRow"><div id="lvN"></div><div><div id="lvT"></div><div class="bar"><i id="lvB"></i></div><small id="lvX"></small></div></div><div id="stats"></div><div id="hams"></div></div>
   <div class="panel"><h2>每日任务</h2><div id="quests"></div><small>每完成一项得40经验，每天零点刷新</small></div>
 </div>
 <div class="side" id="sideR">
@@ -92,6 +102,7 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
   <div class="panel">
     <div id="codeBox"><p class="note">房间码，发给朋友就能进来</p><div class="code" id="code"></div></div>
     <div class="row" id="inv"><button id="copy">复制邀请</button></div>
+    <div><div id="modes"></div><p class="note" id="mdD"></p></div>
     <div class="row" id="botRow" style="align-items:center"><button class="sq" id="bm" aria-label="减少电脑">−</button><p class="note" id="botN" style="font-size:18px"></p><button class="sq" id="bp" aria-label="增加电脑">+</button></div>
     <button class="r" id="start" style="font-size:24px;min-height:56px">开始锻造</button>
     <p class="note" id="waitNote"></p>
@@ -99,11 +110,12 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 </section>
 
 <section class="ui" id="forge" hidden>
-  <div class="row"><button class="sq quit" aria-label="离开"></button><div id="clock">2:00</div><button class="sq snd" aria-label="声音"></button></div>
+  <div class="row"><button class="sq quit" aria-label="离开"></button><div id="top"><div id="clock">2:00</div><small id="mdNow"></small></div><button class="sq snd" aria-label="声音"></button></div>
   <div id="riv"></div>
-  <div class="gap" id="stage"></div>
+  <div class="gap" id="stage"><button id="sayBtn">喊话</button><div id="says" hidden></div></div>
   <div id="work" style="display:grid;gap:8px">
     <div id="odds"><div id="o1"></div><div id="o2"></div><div id="o3"></div></div>
+    <div id="props"></div>
     <div id="tray"></div>
     <div class="row"><button class="y" id="sub">提交参赛</button><button class="r" id="hit">强化！</button></div>
   </div>
@@ -115,11 +127,11 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 </section>
 
 <div id="help" hidden><div class="panel"><h2>怎么玩</h2>
-<p>每人10个胚子，限时2分钟。选一个胚子敲“强化”，成功升1级，最高+15。你打造过的最强三件会摆进主页的展品栏，后来碎了也算。</p>
+<p>选一个胚子敲“强化”，成功升1级，最高+15。你打造过的最强三件会摆进主页的展品栏，后来碎了也算。</p>
 <p>失败时，要么退1级，要么胚子直接碎掉。等级越高越难成，也越容易碎。</p>
 <p>挑一件最满意的点“提交参赛”，提交后不能改。时间到会自动提交等级最高的一件。</p>
 <p>所有人亮兵器，等级最高者赢。同级时，剩余胚子多的赢，还一样就是平局。</p>
-<p>冲到各等级的成功率：</p><div id="tab"></div>
+<p>每局随机发3个道具，各用一次：</p><div id="prList"></div><p>每局有两次12秒的炉火事件，所有人同时受益。每次成功还有6%机会直接升2级。</p><p>房主开局前可以选模式：</p><div id="mdList"></div><p>百炼塔是单人闯关，共20层，每逢5的倍数是失败必碎的险关。</p><p>冲到各等级的成功率：</p><div id="tab"></div>
 <button class="y" id="hOk">知道了</button></div></div>
 <div id="toast" role="status" hidden></div>
 <script src="js/art.js"></script><script src="js/sfx.js"></script><script src="js/mqtt.min.js"></script><script src="js/online.js"></script><script src="js/save.js"></script><script src="js/net.js"></script><script src="js/game.js"></script>

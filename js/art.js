@@ -197,8 +197,19 @@ function drawHero(c, i, o = {}) {
 
 
 /* 小锤子、铁砧、碎片 */
-function drawMallet(c) {
-  box(c, '#a5673a', 4.5, -14, -5, 62, 10, 4); box(c, '#5d6b82', 4.5, 36, -23, 30, 46, 7); box(c, '#93a5bd', 0, 40, -18, 7, 36, 3);
+// 锤子外观：[解锁等级, 名字, 锤头色, 亮面, 光]，只换外观不加成功率
+const HAMMERS = [[1, '铁锤', '#5d6b82', '#93a5bd', ''], [3, '铜锤', '#c4703a', '#f0b07a', ''], [5, '冰晶锤', '#4fb4e8', '#c8f2ff', '#aeeaff'], [8, '黄金锤', '#f0b000', '#fff0a0', '#ffe27a'], [12, '神焰锤', '#d8302a', '#ffb03a', '#ff8a3a']];
+function drawMallet(c, i = 0) {
+  const h = HAMMERS[i]; if (h[4]) { c.globalAlpha *= .45; ell(c, h[4], 0, 51, 0, 32, 38); c.globalAlpha /= .45; }
+  box(c, '#a5673a', 4.5, -14, -5, 62, 10, 4); box(c, h[2], 4.5, 36, -23, 30, 46, 7); box(c, h[3], 0, 40, -18, 7, 36, 3);
+}
+function drawProp(c, k) {   // 34x34 的道具图标
+  const L = 2.6;
+  if (k === 0) { box(c, '#e8372c', L, -9, -9, 18, 22, 4); box(c, '#ffd23f', 0, -5, -3, 10, 11, 2); shape(c, null, L, q => { q.moveTo(-4, -9); q.quadraticCurveTo(0, -19, 4, -9); }); }
+  else if (k === 1) { shape(c, '#ffd23f', L, q => { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU - Math.PI / 2, d = i % 2 ? 5 : 14; q.lineTo(Math.cos(a) * d, Math.sin(a) * d); } q.closePath(); }); ell(c, '#fff', 0, 0, 0, 3, 3); }
+  else if (k === 2) { poly(c, '#9a6bff', L, [[-13, -4], [-7, -12], [7, -12], [13, -4], [0, 13]]); poly(c, '#d9c4ff', 0, [[-5, -4], [-3, -9], [4, -9], [6, -4], [0, 8]]); }
+  else if (k === 3) { ell(c, '#4a3d52', L, -1, 3, 11, 10); shape(c, null, L, q => { q.moveTo(6, -5); q.quadraticCurveTo(8, -12, 13, -10); }); ell(c, '#ff8a2b', 0, 13, -11, 3.4, 3.4); ell(c, '#fff', 0, -5, -1, 2.6, 2.6); }
+  else { box(c, '#fff', L, -8, -5, 16, 19, 4); poly(c, '#1fa99a', L, [[-4, -5], [-2, -14], [2, -14], [4, -5]]); box(c, '#1fa99a', 0, -6, 2, 12, 6, 1); }
 }
 function drawAnvil(c) {
   c.fillStyle = 'rgba(20,8,24,.4)'; c.beginPath(); c.ellipse(0, 86, 100, 16, 0, 0, TAU); c.fill();

@@ -33,10 +33,10 @@ const Gallery = new Store('gallery', o => {
 }, (a, b) => ({ items: [...a.items, ...b.items] }));
 // 档案：数字只增不减，合并时取大；每日任务按日期，日期新的为准
 const Profile = new Store('profile', o => ({
-  hits: num(o.hits), broke: num(o.broke), games: num(o.games), wins: num(o.wins), best: num(o.best, 15), quests: num(o.quests),
+  hits: num(o.hits), broke: num(o.broke), games: num(o.games), wins: num(o.wins), best: num(o.best, 15), quests: num(o.quests), tower: num(o.tower, 20),
   dex: [0, 1, 2, 3, 4, 5].map(i => num(o.dex?.[i], 63)), day: /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '', dq: [0, 1, 2].map(i => num(o.dq?.[i], 9999))
 }), (a, b) => {
-  const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests']) r[k] = Math.max(a[k], b[k]);
+  const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests', 'tower']) r[k] = Math.max(a[k], b[k]);
   r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
   r.dq = a.day === b.day ? a.dq.map((v, i) => Math.max(v, b.dq[i])) : (a.day > b.day ? a : b).dq; return r;
 });
@@ -45,11 +45,12 @@ const QUESTS = [['敲满30锤', 30], ['敲出一件+7', 1], ['赢下一局', 1]]
 const TITLES = [[30, '锻神'], [22, '锻造宗师'], [15, '锻造大师'], [10, '锻造师'], [6, '熟练铁匠'], [3, '小铁匠'], [1, '打铁学徒']];
 const MEDALS = [ // 名字, 条件说明, 兵器, 品阶, 进度, 目标
   ['开炉', '累计敲10锤', 1, 1, p => p.hits, 10], ['首胜', '赢下第一局', 0, 2, p => p.wins, 1], ['紫电', '敲出+7', 3, 3, p => p.best, 7], ['鎏金', '敲出+10', 2, 4, p => p.best, 10],
-  ['神兵', '敲出+13', 4, 5, p => p.best, 13], ['登顶', '敲出满级+15', 0, 5, p => p.best, 15], ['常胜', '赢下10局', 1, 4, p => p.wins, 10], ['碎碎平安', '敲碎50个', 5, 3, p => p.broke, 50]
+  ['神兵', '敲出+13', 4, 5, p => p.best, 13], ['登顶', '敲出满级+15', 0, 5, p => p.best, 15], ['常胜', '赢下10局', 1, 4, p => p.wins, 10], ['碎碎平安', '敲碎50个', 5, 3, p => p.broke, 50],
+  ['登塔', '百炼塔过5层', 2, 2, p => p.tower, 5], ['塔主', '百炼塔过20层', 0, 5, p => p.tower, 20], ['老铁匠', '累计敲500锤', 1, 5, p => p.hits, 500], ['收藏家', '图鉴点亮15格', 4, 4, p => p.dex.reduce((a, v) => a + [1, 2, 3, 4, 5].filter(i => v >> i & 1).length, 0), 15]
 ];
 const Me = {
   day() { const p = Profile.v, d = today(); return p.day === d ? p.dq : [0, 0, 0]; },
-  xp() { const p = Profile.v; return p.hits + p.games * 10 + p.wins * 30 + p.quests * 40; },
+  xp() { const p = Profile.v; return p.hits + p.games * 10 + p.wins * 30 + p.quests * 40 + p.tower * 20; },
   // 每级所需经验递增：第 n 级从 40*(n-1)^2 开始
   level() { const x = this.xp(), n = 1 + Math.floor(Math.sqrt(x / 40)), a = 40 * (n - 1) ** 2, b = 40 * n ** 2; return { n, title: TITLES.find(t => n >= t[0])[1], now: x - a, need: b - a }; },
   // add: 要累加的数字；q: 每日任务增量；返回新完成的任务和成就名
@@ -57,7 +58,8 @@ const Me = {
     const p = Profile.v, old = this.day(), dq = old.map((v, i) => v + q[i]), news = [], before = MEDALS.map(m => m[4](p) >= m[5]);
     const done = QUESTS.filter((x, i) => old[i] < x[1] && dq[i] >= x[1]); const n = { ...p, day: today(), dq, quests: p.quests + done.length, dex: [...p.dex] };
     for (const k in add) n[k] += add[k]; if (o.lv) { n.best = Math.max(n.best, o.lv); n.dex[o.t] |= 1 << tierOf(o.lv); }
-    Profile.set(n); done.forEach(x => news.push('每日任务完成：' + x[0])); MEDALS.forEach((m, i) => { if (!before[i] && m[4](Profile.v) >= m[5]) news.push('获得成就：' + m[0]); }); return news;
+    if (o.tower) n.tower = Math.max(n.tower, o.tower);
+    const lvl = this.level().n; Profile.set(n); done.forEach(x => news.push('每日任务完成：' + x[0])); MEDALS.forEach((m, i) => { if (!before[i] && m[4](Profile.v) >= m[5]) news.push('获得成就：' + m[0]); }); const now = this.level().n; if (now > lvl) { const h = HAMMERS.find(x => x[0] > lvl && x[0] <= now); news.push(`铁匠升到${now}级` + (h ? `，解锁${h[1]}` : '')); } return news;
   },
   async init() {
     let w = 0, g = 0; try { w = localStorage.getItem('dd_wins'); g = localStorage.getItem('dd_games'); } catch (e) {}

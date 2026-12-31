@@ -18,7 +18,7 @@ const Net = {
     const out = new Map();
     for (const p of this.lobby?.peers() || []) {
       const r = p.presence.rm;
-      if (!p.sameTab && r && /^\d{4}$/.test(r.c) && r.n >= 1 && r.n < 4) out.set(r.c, { c: r.c, n: r.n | 0, by: String(r.by || '').slice(0, 8) });
+      if (!p.sameTab && r && /^\d{4}$/.test(r.c) && r.n >= 1 && r.n < 4) out.set(r.c, { c: r.c, n: r.n | 0, by: String(r.by || '').slice(0, 8), m: r.m | 0 });
     }
     return [...out.values()].sort((a, b) => b.n - a.n || (a.c < b.c ? -1 : 1));
   },
