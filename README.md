@@ -27,10 +27,20 @@ Q版漫画画风的多人锻造PK网页小游戏，手机和电脑的浏览器�
 | `js/coop.js` | 合伙开店的界面和联机同步 |
 | `js/net.js` | 房间和房主逻辑 |
 | `js/online.js` | 联机消息收发 |
+| `js/account.js` | 登录注册和云端存档同步 |
+| `js/config.js` | 账号服务的地址和公开密钥 |
 | `js/save.js` | 展品栏、档案、任务和成就的存档 |
 | `js/mqtt.min.js` | 第三方库 [MQTT.js](https://github.com/mqttjs/MQTT.js) 5.10.1，MIT 许可 |
 
 ## 说明
 
 - 联机通过公共 MQTT 服务（broker.emqx.io 和 broker.hivemq.com）转发，会发送昵称、角色和对局状态，请不要在昵称里写私人信息。
-- 展品、战绩和店铺进度保存在当前浏览器里（合伙开店的进度存在房主那边），换设备或清除浏览器数据后不会保留。
+- 展品、战绩和店铺进度保存在当前浏览器里（合伙开店的进度存在房主那边）。开通下面的账号功能后，登录就能换设备接着玩。
+
+## 开通账号登录
+
+1. 在 [Supabase](https://supabase.com) 新建一个免费项目。
+2. 打开 SQL Editor，粘贴 [`server/setup.sql`](server/setup.sql) 的全部内容，点 Run。
+3. 把项目地址和 publishable 密钥填进 `js/config.js`。这个密钥本来就是公开的；不要填 secret 密钥。
+
+密码只保存加盐哈希，不收集邮箱，所以忘记密码后无法自助找回。免费项目连续约7天几乎没人用会被暂停，可以在 Supabase 后台恢复。

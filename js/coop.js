@@ -3,8 +3,8 @@ let SH = null, C = null, aSeq = 1, coopSig = {}, logSeen = 0, floats = [];
 const isCoop = () => Net.M?.ph === 'coop', shop = () => Net.host && SH ? SH : Net.M?.shop;
 const crew = () => Math.max(1, people().slice(0, 4).filter(p => !gone(p.id)).length);
 const myItem = () => shop()?.items.find(i => i.by === Net.me);
-const savedShop = () => { try { const s = JSON.parse(localStorage.getItem('dd_shop') || 'null'); return s && s.day > 1 ? readShop(s) : null; } catch (e) { return null; } };
-const setSaved = s => { try { s ? localStorage.setItem('dd_shop', JSON.stringify(s)) : localStorage.removeItem('dd_shop'); } catch (e) {} };
+const savedShop = () => { try { const s = JSON.parse(Shop.v.s || 'null'); return s && s.day > 1 ? readShop(s) : null; } catch (e) { return null; } };
+const setSaved = s => Shop.set({ at: Math.max(Date.now(), Shop.v.at + 1), s: s ? JSON.stringify(s) : '' });
 
 function startCoop(cont) {
   const old = cont && savedShop(); SH = old || newShop(); SH.items.forEach(i => i.by = ''); Object.assign(SH, { boost: null, cd: {}, res: {}, ack: {}, orders: [] }); openDay(SH, crew());
@@ -100,7 +100,7 @@ function nightUI(S) {
   }
   if (S.rel.length) a.push(tag('small', '已有宝物：' + S.rel.map(i => RELICS[i][0]).join('、')));
   if (S.over) { const r = tag('div', null, 'row'); r.append(btn('回主页', '', leave), btn(Net.host ? '重新开张' : '等房主重开', 'r', () => { if (Net.host) { SH = null; Net.M = { ...Net.M, id: Net.M.id + 1, ph: 'wait', shop: null }; onM(Net.M); } })); a.push(r); }
-  else { if (Net.host) a.push(tag('small', '进度已存在你这台设备上，下次可以接着开。')); a.push(btn(`开始第${S.day + 1}天`, 'r', () => { if (S.pick.length) return toast('先选一件宝物'); act('next', S.day); })); }
+  else { if (Net.host) a.push(tag('small', '进度已自动保存，下次可以接着开。')); a.push(btn(`开始第${S.day + 1}天`, 'r', () => { if (S.pick.length) return toast('先选一件宝物'); act('next', S.day); })); }
   p.replaceChildren(...a);
 }
 function give(id) {

@@ -6,7 +6,7 @@ class Store {
     const next = this.tidy(this.join(this.v, this.tidy(more || {}))); if (JSON.stringify(next) === JSON.stringify(this.v)) return;
     this.v = next; try { localStorage.setItem('dd_' + this.key, JSON.stringify(next)); } catch (e) {} this.onChange?.();
   }
-  set(more) { this.put(more); this.later(); }
+  set(more) { this.put(more); this.later(); this.hook?.(); }
   later() { if (!this.timer) this.timer = setTimeout(() => { this.timer = 0; this.flush(); }, 2500); }
   // 只有确认读到过服务器上的记录后才写，避免用旧数据盖掉别的设备的进度
   async flush() {
@@ -40,6 +40,8 @@ const Profile = new Store('profile', o => ({
   r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
   r.dq = a.day === b.day ? a.dq.map((v, i) => Math.max(v, b.dq[i])) : (a.day > b.day ? a : b).dq; return r;
 });
+// 店铺进度：最后一次打烊时的店，时间新的为准；关门后存空的
+const Shop = new Store('shop', o => ({ at: num(o.at, 1e15), s: typeof o.s === 'string' && o.s.length < 9000 ? o.s : o.day > 1 ? JSON.stringify(o) : '' }), (a, b) => b.at > a.at || (b.at === a.at && b.s > a.s) ? b : a);
 const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const QUESTS = [['敲满30锤', 30], ['敲出一件+7', 1], ['赢下一局', 1]];
 const TITLES = [[30, '锻神'], [22, '锻造宗师'], [15, '锻造大师'], [10, '锻造师'], [6, '熟练铁匠'], [3, '小铁匠'], [1, '打铁学徒']];
@@ -65,10 +67,10 @@ const Me = {
   },
   async init() {
     let w = 0, g = 0; try { w = localStorage.getItem('dd_wins'); g = localStorage.getItem('dd_games'); } catch (e) {}
-    Gallery.local(); Profile.local(); Profile.put({ wins: w, games: g });
+    Gallery.local(); Profile.local(); Shop.local(); Profile.put({ wins: w, games: g });
     try {
       const use = n => window.claude?.use?.(n), [db, user] = await Promise.all([use('db'), use('user')]), id = await user?.id(); if (!db || !id) return;
-      const col = db.collection('data/users/' + id); Gallery.link(col.doc('gallery')); Profile.link(col.doc('profile'));
+      const col = db.collection('data/users/' + id); Gallery.link(col.doc('gallery')); Profile.link(col.doc('profile')); Shop.link(col.doc('shop'));
     } catch (e) {}
   }
 };

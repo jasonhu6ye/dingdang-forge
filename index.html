@@ -84,6 +84,8 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 #night{position:fixed;inset:0;background:rgba(43,26,46,.7);display:grid;place-items:center;padding:14px;z-index:5}#night .panel{width:min(440px,100%);max-height:94vh;overflow:auto;gap:9px}#night p{margin:0;font-size:16px}#night button b{display:block;font-weight:400;font-size:17px;line-height:1.2}#night button small{display:block;white-space:normal}.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ups{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pick button,.ups button{box-shadow:none;border-width:3px;padding:7px 5px;line-height:1.25}
 [data-s=coop] #toast{top:46%}
 @media(max-height:610px){.od{min-height:96px}.od canvas{height:38px}.slot,.sh{height:42px}#coop{gap:5px}}
+#netRow{align-items:center;justify-content:center}#netNote{flex:1}#acBtn{flex:none;min-height:44px;font-size:15px;padding:0 10px;border-width:3px;box-shadow:none;background:#bfeee4;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#acct{position:fixed;inset:0;background:rgba(43,26,46,.72);display:grid;place-items:center;padding:16px;z-index:8}#acct .panel{width:min(400px,100%);max-height:94vh;overflow:auto}#acct h2{margin:0;font-weight:400;font-size:26px;flex:1;align-self:center;overflow-wrap:anywhere}#acct p{margin:0;font-size:16px}#acMsg:empty,#acState:empty{display:none}#acIn,#acOut{display:grid;gap:10px}#acDel{background:none;border:0;box-shadow:none;font-size:15px;min-height:44px;text-decoration:underline}#acX{font-size:26px;line-height:1}
 </style></head><body>
 <canvas id="cv" aria-label="游戏画面"></canvas>
 
@@ -99,7 +101,7 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
     <div class="row"><button class="y" id="solo">单人练习</button><button class="y" id="tower">百炼塔</button></div>
     <div class="row"><button id="make" style="flex:1.2">创建房间</button><input id="codeIn" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="四位房间码" placeholder="房间码"><button id="joinBtn" style="flex:.8">加入</button></div>
     <div id="rooms" hidden></div>
-    <p class="note" id="netNote">正在连接联机大厅…</p>
+    <div class="row" id="netRow"><p class="note" id="netNote">正在连接联机大厅…</p><button id="acBtn" hidden>登录存进度</button></div>
   </div>
 </div>
 <div class="side" id="sideL">
@@ -162,6 +164,11 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 <p>所有人亮兵器，等级最高者赢。同级时，剩余胚子多的赢，还一样就是平局。</p>
 <p>每局随机发3个道具，各用一次：</p><div id="prList"></div><p>每局有两次12秒的炉火事件，所有人同时受益。每次成功还有6%机会直接升2级。</p><p>房主开局前可以选模式：</p><div id="mdList"></div><p><b>合伙开店：</b>客人在前台下订单，点“打造”用1个胚子和1个铁矿做出装备，再强化到客人要的等级，点订单交货赚金币。+5以前每锤用1个铁矿，之后用1个魔晶。金币买材料，打烊后升级店铺。客人等太久会生气，口碑掉光就关门。朋友可以帮你鼓风，让你的成功率加15%。</p><p>售卖货架能挂3件装备，散客会按订单价七成买走。展示柜能摆3件，每1级让订单收入加1%，最多加40%。</p><p>百炼塔是单人闯关，共20层，每逢5的倍数是失败必碎的险关。</p><p>冲到各等级的成功率：</p><div id="tab"></div>
 <button class="y" id="hOk">知道了</button></div></div>
+<div id="acct" hidden><div class="panel" role="dialog" aria-labelledby="acT"><div class="row"><h2 id="acT">登录账号</h2><button class="sq" id="acX" aria-label="关闭">×</button></div>
+<form id="acIn"><input id="acName" maxlength="12" autocomplete="username" autocapitalize="off" aria-label="账号名字" placeholder="名字，2到12个字"><input id="acPass" type="password" maxlength="72" autocomplete="current-password" aria-label="密码" placeholder="密码，至少8位">
+<div class="row"><button class="r" type="submit">登录</button><button class="y" type="button" id="acReg">注册新账号</button></div><small>登录后换手机、换电脑都能接着玩。密码忘了找不回来，请记好，也别用你其他网站的密码。</small></form>
+<div id="acOut" hidden><p id="acState"></p><div class="row"><button class="y" id="acSync">立即保存</button><button id="acLeave">退出登录</button></div><button id="acDel">删除账号</button><div class="row" id="acDelBox" hidden><input id="acDelP" type="password" maxlength="72" autocomplete="off" aria-label="输入密码确认删除" placeholder="输入密码确认"><button class="r" id="acDelOk">永久删除</button></div></div>
+<p id="acMsg" role="status"></p></div></div>
 <div id="toast" role="status" hidden></div>
-<script src="js/art.js?v=1231060404"></script><script src="js/sfx.js?v=1231060404"></script><script src="js/mqtt.min.js?v=1231060404"></script><script src="js/online.js?v=1231060404"></script><script src="js/save.js?v=1231060404"></script><script src="js/net.js?v=1231060404"></script><script src="js/shop.js?v=1231060404"></script><script src="js/game.js?v=1231060404"></script><script src="js/coop.js?v=1231060404"></script>
+<script src="js/art.js?v=1231060743"></script><script src="js/sfx.js?v=1231060743"></script><script src="js/config.js?v=1231060743"></script><script src="js/mqtt.min.js?v=1231060743"></script><script src="js/online.js?v=1231060743"></script><script src="js/save.js?v=1231060743"></script><script src="js/net.js?v=1231060743"></script><script src="js/shop.js?v=1231060743"></script><script src="js/game.js?v=1231060743"></script><script src="js/coop.js?v=1231060743"></script><script src="js/account.js?v=1231060743"></script>
 </body></html>
