@@ -30,7 +30,7 @@ const Cloud = {
   },
   later(ms = 3000) { if (this.token && !this.timer) this.timer = setTimeout(() => this.sync(), ms); },
   begin(r) { this.name = r.name; if (r.token) { this.token = r.token; this.keep('token', r.token); } this.keep('owner', r.name); this.rev = r.rev; this.sent = ''; this.take(r.data); return this.sync(); },
-  wipe() { for (const k in this.stores) { const s = this.stores[k]; s.v = s.tidy({}); this.keep(k); s.onChange?.(); } this.keep('wins'); this.keep('games'); this.keep('face'); this.keep('fv'); Pals.d = null; Pals.faces.clear(); GD.d = null; GD.at = 0; GD.msg = ''; NT.name = ''; save('gq', 0); $('homeN').hidden = true; $('frN').hidden = true; },
+  wipe() { for (const k in this.stores) { const s = this.stores[k]; s.v = s.tidy({}); this.keep(k); s.onChange?.(); } this.keep('wins'); this.keep('games'); this.keep('face'); this.keep('fv'); Pals.d = null; Pals.faces.clear(); GD.d = null; GD.at = 0; GD.msg = ''; NT.name = ''; MO.feeds = {}; CV.m.clear(); MO.imgs.clear(); MO.text = ''; MO.pics = []; save('gq', 0); $('homeN').hidden = true; $('frN').hidden = true; },
   async init() {
     for (const k in this.stores) this.stores[k].hook = () => this.later();
     if (!this.cfg) return acctUI(); $('acName').value = this.get('owner'); this.name = this.get('owner'); this.token = this.get('token'); acctUI(); if (!this.token) return;
@@ -50,7 +50,7 @@ let acctBusy = false, acctSure = '', delAsk = false;
 function acctUI() {
   const on = !!Cloud.token; $('acBtn').hidden = !Cloud.cfg; if (!Cloud.cfg) return;
   if (gated()) $('acct').hidden = false; $('acX').hidden = gated(); if (on) $('acSkip').hidden = true;
-  const sw = $('gdBtn').hidden === on; $('frBtn').hidden = $('gdBtn').hidden = !on; if (sw && typeof menuUI === 'function') menuUI(); $('acFace').hidden = !on; if (on) typeof meUI === 'function' && meUI(); setText('acBtnT', on ? Cloud.name : '登录存进度'); setText('acT', on ? Cloud.name : gated() ? '先登录或注册' : '登录账号'); $('acIn').hidden = on; $('acOut').hidden = !on; $('acName').hidden = on;
+  const sw = $('gdBtn').hidden === on; $('frBtn').hidden = $('gdBtn').hidden = !on; if (sw && typeof menuUI === 'function') menuUI(); $('acFace').hidden = !on; typeof momDot === 'function' && momDot(); if (on) typeof meUI === 'function' && meUI(); setText('acBtnT', on ? Cloud.name : '登录存进度'); setText('acT', on ? Cloud.name : gated() ? '先登录或注册' : '登录账号'); $('acIn').hidden = on; $('acOut').hidden = !on; $('acName').hidden = on;
   setText('acState', on ? Cloud.state : ''); $('acDelBox').hidden = !delAsk; for (const b of $('acct').querySelectorAll('button:not(#acX)')) b.disabled = acctBusy;
 }
 const acctMsg = s => setText('acMsg', s);

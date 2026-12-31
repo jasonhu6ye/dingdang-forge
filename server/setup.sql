@@ -144,12 +144,15 @@ begin
   if not found then return '{"err":"auth"}'; end if;
   with x as (delete from forge.invites i where i.dst = me.id returning i.src, i.code, i.made)
     select coalesce(jsonb_agg(jsonb_build_object('name', u.name, 'code', x.code)), '[]') into inv from x join forge.users u on u.id = x.src where x.made > now() - interval '2 minutes';
-  r := jsonb_build_object('name', me.name, 'fv', me.fv, 'gifts', me.gifts, 'inv', inv, 'nw', (select count(*) from forge.notes n where n.dst = me.id and n.src <> me.id and n.made > me.nseen),
+  r := jsonb_build_object('name', me.name, 'fv', me.fv, 'cv', me.cv, 'gifts', me.gifts, 'inv', inv, 'nw', (select count(*) from forge.notes n where n.dst = me.id and n.src <> me.id and n.made > me.nseen),
+    'mw', (select count(*) from forge.links l join forge.moms m on m.uid = case when l.a = me.id then l.b else l.a end where l.ok and (l.a = me.id or l.b = me.id) and m.made > me.mseen)
+      + (select count(*) from forge.moms m join forge.momsays c on c.mid = m.id where m.uid = me.id and c.uid <> me.id and c.made > me.mseen)
+      + (select count(*) from forge.moms m join forge.momlikes c on c.mid = m.id where m.uid = me.id and c.uid <> me.id and c.made > me.mseen),
     'asks', (select coalesce(jsonb_agg(u.name order by l.made), '[]') from forge.links l join forge.users u on u.id = l.asker where (l.a = me.id or l.b = me.id) and not l.ok and l.asker <> me.id));
   if p_full then
     r := r || jsonb_build_object(
       'sent', (select coalesce(jsonb_agg(u.name order by l.made), '[]') from forge.links l join forge.users u on u.id = case when l.a = me.id then l.b else l.a end where l.asker = me.id and not l.ok),
-      'list', (select coalesce(jsonb_agg(jsonb_build_object('name', u.name, 'fv', u.fv, 'on', coalesce(u.ping > now() - interval '75 seconds', false), 'room', case when u.ping > now() - interval '75 seconds' then u.room else '' end,
+      'list', (select coalesce(jsonb_agg(jsonb_build_object('name', u.name, 'fv', u.fv, 'cv', u.cv, 'on', coalesce(u.ping > now() - interval '75 seconds', false), 'room', case when u.ping > now() - interval '75 seconds' then u.room else '' end,
         'ago', case when u.ping is null then null else floor(extract(epoch from now() - u.ping) / 60) end, 'bond', l.bond, 'gave', exists(select 1 from forge.gifts g where g.src = me.id and g.dst = u.id and g.day = current_date),
         'p', u.data -> 'profile', 'g', u.data -> 'gallery') order by u.name), '[]')
         from forge.links l join forge.users u on u.id = case when l.a = me.id then l.b else l.a end where (l.a = me.id or l.b = me.id) and l.ok));
@@ -385,9 +388,121 @@ begin
       from forge.members x join forge.users u on u.id = x.uid where x.gid = g.id));
 end $$;
 
+-- ---------- 朋友圈 ----------
+-- 只有自己和好友看得到；照片单独存，看的时候才下载。每人留最新30条
+alter table forge.users add column if not exists mseen timestamptz not null default now();   -- 上次看朋友圈的时间
+create table if not exists forge.moms (
+  id bigint generated always as identity primary key, uid bigint not null references forge.users(id) on delete cascade,
+  body text not null default '', pics int not null default 0, made timestamptz not null default now()
+);
+create table if not exists forge.mompics (mid bigint not null references forge.moms(id) on delete cascade, i int not null, img text not null, primary key (mid, i));
+create table if not exists forge.momlikes (
+  mid bigint not null references forge.moms(id) on delete cascade, uid bigint not null references forge.users(id) on delete cascade, made timestamptz not null default now(), primary key (mid, uid)
+);
+create table if not exists forge.momsays (
+  id bigint generated always as identity primary key, mid bigint not null references forge.moms(id) on delete cascade,
+  uid bigint not null references forge.users(id) on delete cascade, body text not null, made timestamptz not null default now()
+);
+create index if not exists moms_uid on forge.moms(uid, id desc);
+create index if not exists momlikes_uid on forge.momlikes(uid);
+create index if not exists momsays_mid on forge.momsays(mid, id);
+create index if not exists momsays_uid on forge.momsays(uid, made);
+alter table forge.moms enable row level security;
+alter table forge.mompics enable row level security;
+alter table forge.momlikes enable row level security;
+alter table forge.momsays enable row level security;
+
+-- 是不是自己或好友
+create or replace function forge.pal(p_a bigint, p_b bigint) returns boolean language sql stable set search_path = '' as $$
+  select p_a = p_b or exists(select 1 from forge.links where a = least(p_a, p_b) and b = greatest(p_a, p_b) and ok)
+$$;
+-- 一条朋友圈；别人的点赞和评论，只显示和我也是好友的
+create or replace function forge.mom_json(p_me bigint, p_id bigint) returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', m.id, 'n', u.name, 'k', u.data #>> '{profile,nk}', 'b', m.body, 'pics', m.pics, 'ago', floor(extract(epoch from now() - m.made) / 60), 'me', m.uid = p_me,
+    'liked', exists(select 1 from forge.momlikes l where l.mid = m.id and l.uid = p_me),
+    'likes', (select coalesce(jsonb_agg(jsonb_build_object('n', v.name, 'k', v.data #>> '{profile,nk}') order by l.made), '[]') from forge.momlikes l join forge.users v on v.id = l.uid where l.mid = m.id and forge.pal(p_me, l.uid)),
+    'says', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'n', v.name, 'k', v.data #>> '{profile,nk}', 'b', c.body, 'del', c.uid = p_me or m.uid = p_me) order by c.id), '[]') from forge.momsays c join forge.users v on v.id = c.uid where c.mid = m.id and (m.uid = p_me or forge.pal(p_me, c.uid))))
+  from forge.moms m join forge.users u on u.id = m.uid where m.id = p_id
+$$;
+
+-- p_act：list 看（p_name 空着是全部好友，p_id 是从哪条往前翻），add 发，del 删，like 点赞或取消，say 评论，unsay 删评论
+create or replace function public.dd_mom(p_token text, p_act text, p_name text, p_id bigint, p_body text, p_pics jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me bigint := forge.who(p_token); d bigint; m forge.moms; n int; b text := btrim(regexp_replace(coalesce(p_body, ''), '[\x01-\x09\x0B-\x1F<>]', '', 'g'), E' \n');
+begin
+  if me is null then return '{"err":"auth"}'; end if;
+  if p_act = 'list' then
+    if p_name is not null then
+      select id into d from forge.users where key = lower(p_name); if d is null or not forge.pal(me, d) then return '{"err":"none"}'; end if;
+    elsif p_id is null then update forge.users set mseen = now() where id = me; end if;
+    return jsonb_build_object('list', (select coalesce(jsonb_agg(forge.mom_json(me, x.id) order by x.id desc), '[]') from (select id from forge.moms
+      where uid in (select d where d is not null union all select me where d is null union all select case when l.a = me then l.b else l.a end from forge.links l where d is null and l.ok and (l.a = me or l.b = me))
+        and (p_id is null or id < p_id) order by id desc limit 10) x));
+  end if;
+  perform 1 from forge.users where id = me for update;      -- 同一个人的操作排队，数量上限才准
+  if p_act = 'add' then
+    if p_pics is not null and jsonb_typeof(p_pics) <> 'array' then return '{"err":"pic"}'; end if;
+    n := coalesce(jsonb_array_length(p_pics), 0);
+    if char_length(b) > 200 or (b = '' and n = 0) then return '{"err":"long"}'; end if;
+    if n > 3 or exists(select 1 from jsonb_array_elements_text(coalesce(p_pics, '[]')) x(v) where v is null or length(v) > 70000 or v !~ '^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$') then return '{"err":"pic"}'; end if;
+    if (select count(*) from forge.moms where uid = me and made > now() - interval '1 day') >= 10 then return '{"err":"many"}'; end if;
+    insert into forge.moms(uid, body, pics) values (me, b, n) returning * into m;
+    insert into forge.mompics select m.id, x.o - 1, x.v from jsonb_array_elements_text(coalesce(p_pics, '[]')) with ordinality x(v, o);
+    delete from forge.moms where id in (select id from forge.moms where uid = me order by id desc offset 30);
+    return jsonb_build_object('p', forge.mom_json(me, m.id));
+  end if;
+  if p_act = 'unsay' then
+    delete from forge.momsays c using forge.moms x where c.id = p_id and x.id = c.mid and (c.uid = me or x.uid = me) returning x.* into m;
+    if m.id is null then return '{"err":"gone"}'; end if; return jsonb_build_object('p', forge.mom_json(me, m.id));
+  end if;
+  select * into m from forge.moms where id = p_id; if m.id is null or not forge.pal(me, m.uid) then return '{"err":"gone"}'; end if;
+  if p_act = 'del' then
+    if m.uid <> me then return '{"err":"gone"}'; end if; delete from forge.moms where id = m.id; return '{"ok":"del"}';
+  elsif p_act = 'like' then
+    delete from forge.momlikes where mid = m.id and uid = me; if not found then insert into forge.momlikes(mid, uid) values (m.id, me); end if;
+  elsif p_act = 'say' then
+    if char_length(b) < 1 or char_length(b) > 60 then return '{"err":"say"}'; end if;
+    if (select count(*) from forge.momsays where uid = me and made > now() - interval '1 day') >= 100 or (select count(*) from forge.momsays where mid = m.id) >= 100 then return '{"err":"many"}'; end if;
+    insert into forge.momsays(mid, uid, body) values (m.id, me, b);
+  end if;
+  return jsonb_build_object('p', forge.mom_json(me, m.id));
+end $$;
+create or replace function public.dd_mom_pic(p_token text, p_id bigint, p_i int) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me bigint := forge.who(p_token); v text;
+begin
+  if me is null then return '{"err":"auth"}'; end if;
+  select p.img into v from forge.mompics p join forge.moms m on m.id = p.mid where p.mid = p_id and p.i = p_i and forge.pal(me, m.uid);
+  if v is null then return '{"err":"gone"}'; end if; return jsonb_build_object('img', v);
+end $$;
+
+-- ---------- 主页封面 ----------
+-- 一张照片，或者视频取出来的一组小图加一小段原声；h 是要不要显示角色。只有自己和好友看得到
+alter table forge.users add column if not exists cv bigint not null default 0;                -- 封面版本，0 是没有
+create table if not exists forge.covers (uid bigint primary key references forge.users(id) on delete cascade, f jsonb not null, h int not null default 0);
+alter table forge.covers enable row level security;
+create or replace function public.dd_cover_set(p_token text, p_f jsonb, p_h int) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me bigint := forge.who(p_token); v bigint := floor(extract(epoch from clock_timestamp()) * 10);
+begin
+  if me is null then return '{"err":"auth"}'; end if; perform 1 from forge.users where id = me for update;
+  if p_f is null then update forge.covers set h = case when p_h = 1 then 1 else 0 end where uid = me; if not found then return '{"err":"cover"}'; end if;
+  elsif jsonb_typeof(p_f) <> 'array' then return '{"err":"cover"}';
+  elsif jsonb_array_length(p_f) = 0 then delete from forge.covers where uid = me; v := 0;
+  else
+    if jsonb_array_length(p_f) > 40 or length(p_f::text) > 640000 or exists(select 1 from jsonb_array_elements_text(p_f) x(s) where s is null or s !~ '^data:(image/jpeg|audio/basic);base64,[A-Za-z0-9+/]+=*$') then return '{"err":"cover"}'; end if;
+    insert into forge.covers values (me, p_f, case when p_h = 1 then 1 else 0 end) on conflict (uid) do update set f = excluded.f, h = excluded.h;
+  end if;
+  update forge.users set cv = v where id = me; return jsonb_build_object('cv', v);
+end $$;
+create or replace function public.dd_cover_get(p_token text, p_name text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare me bigint := forge.who(p_token); d bigint; c jsonb;
+begin
+  if me is null then return '{"err":"auth"}'; end if; select id into d from forge.users where key = lower(p_name);
+  if d is null or not forge.pal(me, d) then return '{"err":"none"}'; end if;
+  select jsonb_build_object('f', x.f, 'h', x.h) into c from forge.covers x where x.uid = d; return jsonb_build_object('c', c);
+end $$;
+
 revoke all on all functions in schema forge from public;
-revoke all on function public.dd_register(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_guild(text, text, text, int) from public;
+revoke all on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_guild(text, text, text, int) from public;
 grant usage on schema public to anon;
-grant execute on function public.dd_register(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_guild(text, text, text, int) to anon;
+grant execute on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_guild(text, text, text, int) to anon;
 notify pgrst, 'reload schema';
-select '好了，账号、好友、留言板、公会和恢复码都装好了' as 结果;
+select '好了，账号、好友、留言板、公会、恢复码、朋友圈和主页封面都装好了' as 结果;

@@ -1,6 +1,6 @@
 // 音效与背景音乐：WebAudio 现场合成，不需要音频文件
 const Sfx = (() => {
-  let ac, out, on = true, timer, step = 0, next = 0, noiseBuf, mode = '';
+  let clip, ac, out, on = true, timer, step = 0, next = 0, noiseBuf, mode = '';
   try { on = localStorage.getItem('dd_mute') !== '1'; } catch (e) {}
   function init() {
     if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
@@ -44,7 +44,7 @@ const Sfx = (() => {
   };
   const mel = [0, 0, 4, 0, 7, 0, 9, 7, 4, 0, 2, 4, 0, 0, -3, 0, 0, 0, 4, 0, 7, 0, 12, 9, 7, 0, 4, 2, 4, 0, 0, 0];
   function music() {
-    if (!on || !mode || ac.state !== 'running' || document.hidden) { next = 0; return; }
+    if (!on || clip || !mode || ac.state !== 'running' || document.hidden) { next = 0; return; }
     const d = mode === 'fight' ? .125 : .165; if (!next) next = ac.currentTime + .05;
     while (next < ac.currentTime + .2) {
       const s = step++ % 32, n = mel[s], root = mode === 'fight' ? 294 : 262;
@@ -55,7 +55,14 @@ const Sfx = (() => {
       next += d;
     }
   }
+  // 循环播放一小段声音（封面视频的原声），这时背景音乐先停；传空是关掉
+  function loop(a, rate) {
+    if (clip) { try { clip.stop(); } catch (e) {} clip = null; } if (!a) return; init(); if (!ac) return;
+    const b = ac.createBuffer(1, a.length, rate); b.getChannelData(0).set(a); const g = ac.createGain(); g.gain.value = .9; clip = ac.createBufferSource(); clip.buffer = b; clip.loop = true; clip.connect(g).connect(ac.destination); clip.start();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) loop(); });
   return {
+    loop, get clip() { return clip; }, get now() { return ac ? ac.currentTime : 0; },
     init, play(n) { if (ac && on && ac.state === 'running') try { bank[n](); } catch (e) {} },
     setMode(m) { mode = m; }, get on() { return on; },
     toggle() { init(); on = !on; if (out) out.gain.value = on ? .5 : 0; try { localStorage.setItem('dd_mute', on ? '0' : '1'); } catch (e) {} return on; }

@@ -79,18 +79,20 @@ function tutDraw() {
   });
 }
 /* ---------- 活动面板 ---------- */
-const HB = { tab: 0, board: null, at: 0 };
+const HB = { tab: 4, board: null, at: 0 };
 const newDay = () => Profile.v.sd < dayNo();
 const drawTier = (cn, t) => icon(cn, (q, w, h) => { const s = h / 80; q.translate(w / 2, h / 2); q.scale(s, s); tierArt(q, t); });
 function tierArt(q, t) { const C = TIERS[Math.max(0, t)][2]; for (const d of [-1, 1]) for (let i = 0; i < Math.min(3, t); i++) { q.save(); q.scale(d, 1); poly(q, C, 3, [[18, 4 - i * 11], [36 - i * 2, -6 - i * 11], [20, -8 - i * 11]]); q.restore(); } shape(q, C, 4, k => { k.moveTo(-23, -26); k.quadraticCurveTo(0, -36, 23, -26); k.quadraticCurveTo(26, 14, 0, 33); k.quadraticCurveTo(-26, 14, -23, -26); k.closePath(); }); q.save(); q.rotate(-.8); q.scale(.62, .62); q.translate(-24, 0); drawMallet(q, Math.min(4, t)); q.restore(); if (t === 7) for (const x of [-26, 26]) burst(q, x, 24, 9, '', '#ffe04a'); if (t >= 5) { q.save(); q.translate(0, -30); crown(q, 0, 0, .5); q.restore(); } }
 async function loadBoard() { if (!Cloud.token || Date.now() - HB.at < 6e4) return; HB.at = Date.now(); try { const r = await Cloud.call('board', { p_token: Cloud.token, p_sea: seaNo() }); HB.board = r.err ? null : r; } catch (e) { HB.board = null; } hubUI(); }
 function hubUI() {
   if ($('hub').hidden) return; const p = Profile.v, box = $('hubB'), out = [], draw = [], cv$ = (f, cls) => { const k = document.createElement('canvas'); if (cls) k.className = cls; draw.push(() => f(k)); return k; }, top = box.scrollTop, bar = v => { const b = tag('div', null, 'bar'), i = tag('i'); i.style.width = clamp(v, 0, 1) * 100 + '%'; b.append(i); return b; };
-  $('hubT').replaceChildren(...['签到', '周任务', '赛季', '节日'].map((n, i) => { const b = btn(n, i === HB.tab ? 'on' : '', () => { HB.tab = i; Sfx.play('tap'); hubUI(); box.scrollTop = 0; }); b.setAttribute('aria-pressed', i === HB.tab); if (!i && newDay()) b.append(tag('u')); return b; }));
+  const rd = evReady(p); $('hubT').replaceChildren(...[['今日', 4, rd.day], ['签到', 0, rd.sign], ['周任务', 1], ['挑战', 5, rd.track], ['赛季', 2], ['节日', 3]].map(([n, i, dot]) => { const b = btn(n, i === HB.tab ? 'on' : '', () => hubTo(i)); b.setAttribute('aria-pressed', i === HB.tab); if (dot) b.append(tag('u')); return b; }));
+  if (HB.tab === 4) evToday(p, out, cv$, bar); else if (HB.tab === 5) evTracks(p, out, bar); else
   if (HB.tab === 0) {
     const can = newDay(), live = p.sd >= dayNo() - 1, ss = live ? p.ss : 0, at = can ? ss % 7 : (ss - 1) % 7, g = tag('div', null, 'sign'); SIGN.forEach((v, i) => { const e = tag('div', null, i < at || !can && i === at ? 'ok' : i === at ? 'on' : ''); e.append(tag('small', `第${i + 1}天`), cv$(k => icon(k, (q, w, h) => { const n = i === 6 ? 3 : i > 3 ? 2 : 1; for (let j = 0; j < n; j++) ell(q, '#ffcf3f', 3, w / 2 + (j - (n - 1) / 2) * 12, h / 2 - j % 2 * 5, 11, 11); })), tag('b', String(v))); g.append(e); });
     out.push(tag('p', ss ? `已经连签${ss}天，累计签到${p.sn}天` : '每天来签到，断了从第1天重来，累计天数不会清掉。'), g); const b = btn(can ? `签到，领${SIGN[at]}装扮币` : '今天签过了，明天再来', 'r', () => { const v = Me.sign(); if (v) { Sfx.play('win'); toast(`签到成功，+${v}装扮币`); hubUI(); hubDot(); } }); b.disabled = !can; out.push(b);
     for (const [n, d, c, i] of [[7, '头饰“四叶草”', 3, 10], [30, '头像框“日月框”', 2, 11]]) { const e = tag('div', null, 'rw' + (p.sn >= n ? ' ok' : '')), t = tag('div'); t.append(tag('b', `累计签到${n}天`), tag('small', p.sn >= n ? `${d}已经送给你了，去装扮里戴上` : `送${d}，还差${n - p.sn}天`), bar(p.sn / n)); e.append(cv$(k => icon(k, (q, w, h) => dressTile(q, w, h, c, i, {}))), t); out.push(e); }
+    evSign(p, out, bar);
   } else if (HB.tab === 1) {
     const v = p.wk === weekNo() ? p.wq : WEEK.map(() => 0); out.push(tag('p', `每完成一个得${WEEK_PAY}装扮币，全部完成再送${WEEK_ALL}。每周一刷新，还剩${7 - (dayNo() + 3) % 7}天。`)); WEEK.forEach(([n, g], i) => { const x = Math.min(v[i], g), e = tag('div', null, 'wk' + (x >= g ? ' ok' : '')); e.append(tag('span', n), tag('b', x >= g ? '已领' : `${x}/${g}`), bar(x / g)); out.push(e); });
   } else if (HB.tab === 2) {
@@ -106,8 +108,8 @@ function hubUI() {
   }
   box.replaceChildren(...out); box.scrollTop = top; requestAnimationFrame(() => draw.forEach(f => f()));
 }
-const hubDot = () => { $('hubDot').hidden = !newDay(); };
-$('hubBtn').onclick = () => { HB.tab = newDay() ? 0 : HB.tab; $('hub').hidden = false; hubUI(); }; $('hubX').onclick = () => { $('hub').hidden = true; if (screen === 'menu') home(); };
+const hubDot = () => { const r = evReady(Profile.v); $('hubDot').hidden = !(r.day || r.sign || r.track); };
+$('hubBtn').onclick = () => { HB.tab = 4; $('hub').hidden = false; hubUI(); }; $('hubX').onclick = () => { $('hub').hidden = true; if (screen === 'menu') home(); };
 /* ---------- 每秒看一眼 ---------- */
 let ecoAsk = load('ecoask', ''), booted = 0;
 setInterval(() => {
@@ -116,4 +118,4 @@ setInterval(() => {
   if (free && booted > 2) { const s = Me.season(); if (s) brag([s]); if (!load('tut', '') && !Profile.v.tut && !Profile.v.hits && !Profile.v.games) tutStart(); }
   if (!ECO && !ecoAsk && booted > 8 && slow > 36) { ecoAsk = '1'; save('ecoask', '1'); toast('画面有点卡？点问号，打开省电模式'); }
 }, 1000);
-const moreDraw = () => { tutDraw(); rankDraw(); };
+const moreDraw = () => { tutDraw(); rankDraw(); wheelDraw(); };

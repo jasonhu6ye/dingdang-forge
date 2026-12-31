@@ -42,13 +42,14 @@ const Profile = new Store('profile', o => ({
   bonus: num(o.bonus), cups: num(o.cups), tut: num(o.tut, 1), fs: num(o.fs, 1023), rh: num(o.rh, TIERS.length - 1), sn: num(o.sn, 99999), sd: num(o.sd, 99999), ss: num(o.ss, 99999),   // 送的装扮币、锦标赛冠军、教学、节日奖励、最高段位；累计签到、上次签到、连签
   wk: num(o.wk, 99999), wq: WEEK.map((_, i) => num(o.wq?.[i], 99999)), sea: num(o.sea, 99999), rp: num(o.rp, 99999), rt: num(o.rt, 1e15), rb: Math.max(num(o.rb, 99999), num(o.rp, 99999), TIERS[num(o.rh, TIERS.length - 1)][1]), rbs: Math.max(1, num(o.rbs, 9999)), rg: num(o.rg), rw: num(o.rw), rs: num(o.rs, 9999),   // 历史最高分和它的赛季；本赛季排位局数、第一名次数、连胜
   fk: num(o.fk, 99999), fq: num(o.fq, 99),   // 周任务；赛季、段位分；这次节日打了几局
+  ad: num(o.ad, 99999), aq: [0, 1, 2, 3, 4].map(i => num(o.aq?.[i], 99999)), ac: num(o.ac, 15), sb: num(o.sb, 15), tr: [0, 1, 2, 3, 4, 5, 6, 7].map(i => num(o.tr?.[i], 5)),   // 今日活动：哪天、[对局, 胜, 锤, 转盘, 推荐模式]、领过的宝箱；签到里程碑；长期挑战领到第几级
   gn: String(o.gn ?? '').replace(/[\p{C}<>]/gu, '').slice(0, 8), gl: num(o.gl, 99), gt: num(o.gt, 1e15)   // 公会名、到过的公会等级
 }), (a, b) => {
   const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests', 'tower', 'shop', 'orders', 'big', 'thief', 'giftIn', 'giftUse', 'gave', 'pals', 'beat', 'likes', 'bonus', 'cups', 'tut', 'rh', 'sn', 'gl']) r[k] = Math.max(a[k], b[k]);
   r.md = a.md.map((v, i) => [Math.max(v[0], b.md[i][0]), Math.max(v[1], b.md[i][1])]); r.log = [...new Map([...a.log, ...b.log].map(x => [x[2], x])).values()].sort((x, y) => y[2] - x[2]).slice(0, LOGN);
   const z = b.sigAt >= a.sigAt ? b : a; r.sig = z.sig; r.wear = z.wear; r.ch = z.ch; r.bg = z.bg; r.lk = z.lk; r.pic = z.pic; r.own = a.own.map((v, i) => v | b.own[i]); r.sigAt = z.sigAt; const nn = b.nkAt >= a.nkAt ? b : a; r.nk = nn.nk; r.nkAt = nn.nkAt; r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
   r.dq = a.day === b.day ? a.dq.map((v, i) => Math.max(v, b.dq[i])) : (a.day > b.day ? a : b).dq;
-  r.fs = a.fs | b.fs; r.sd = Math.max(a.sd, b.sd); r.ss = a.sd === b.sd ? Math.max(a.ss, b.ss) : (a.sd > b.sd ? a : b).ss; r.wk = Math.max(a.wk, b.wk); r.wq = a.wk === b.wk ? a.wq.map((v, i) => Math.max(v, b.wq[i])) : (a.wk > b.wk ? a : b).wq;
+  r.fs = a.fs | b.fs; r.sb = a.sb | b.sb; r.tr = a.tr.map((v, i) => Math.max(v, b.tr[i])); r.ad = Math.max(a.ad, b.ad); { const x = a.ad > b.ad ? a : b; r.aq = a.ad === b.ad ? a.aq.map((v, i) => Math.max(v, b.aq[i])) : x.aq; r.ac = a.ad === b.ad ? a.ac | b.ac : x.ac; } r.sd = Math.max(a.sd, b.sd); r.ss = a.sd === b.sd ? Math.max(a.ss, b.ss) : (a.sd > b.sd ? a : b).ss; r.wk = Math.max(a.wk, b.wk); r.wq = a.wk === b.wk ? a.wq.map((v, i) => Math.max(v, b.wq[i])) : (a.wk > b.wk ? a : b).wq;
   const q = b.rt >= a.rt ? b : a; r.sea = q.sea; r.rp = q.rp; r.rt = q.rt; r.rg = q.rg; r.rw = q.rw; r.rs = q.rs; const hi = b.rb > a.rb ? b : a; r.rb = hi.rb; r.rbs = hi.rbs; r.fk = Math.max(a.fk, b.fk); r.fq = a.fk === b.fk ? Math.max(a.fq, b.fq) : (a.fk > b.fk ? a : b).fq; const g = b.gt >= a.gt ? b : a; r.gn = g.gn; r.gt = g.gt; return r;
 });
 // 店铺进度：最后一次打烊时的店，时间新的为准；关门后存空的
@@ -77,7 +78,7 @@ function planGo(p, n, add, o) { guildHit(add.hits);   // 打完一局或敲完�
   if (me && R.length > 1) {
     if (Net.M?.rk) rankDone(p, n, me[2], R.length, o.bots || 0);
     if (o.md === 13) { const f = festNow(); if (f) { n.fq = (p.fk === f.key ? p.fq : 0) + 1; n.fk = f.key; if (n.fq === FEST_NEED) { n.fs |= 1 << f.i; n.bonus += 100; news.push(`节日奖励：${FESTS[f.i][3]}，+100币`); } } }
-  } return news;
+  } news.push(...evGo(p, n, add, o)); return news;
 }
 const Me = {
   day() { const p = Profile.v, d = today(); return p.day === d ? p.dq : [0, 0, 0]; },

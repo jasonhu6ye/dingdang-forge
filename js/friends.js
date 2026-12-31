@@ -18,7 +18,7 @@ const Pals = {
   start() { clearInterval(this.timer); this.timer = setInterval(() => { if (!document.hidden) this.poll(); }, 12000); return this.poll(); },
   room() { return Net.code && screen !== 'menu' && !solo ? Net.code : ''; },
   async poll() {
-    if (!Cloud.token || this.gone) return; const token = Cloud.token, full = !$('frd').hidden || screen === 'wait';
+    if (!Cloud.token || this.gone) return; const token = Cloud.token, full = !$('frd').hidden || !$('mom').hidden || screen === 'wait';
     try {
       const r = await Cloud.call('friends', { p_token: token, p_room: this.room(), p_full: full }); if (token !== Cloud.token) return; if (r.err) { if (r.err === 'auth') { Cloud.drop(); Cloud.say('登录过期了，请重新登录'); } return; }
       this.d = { ...this.d, ...r }; if (r.gifts > Profile.v.giftIn) { const n = r.gifts - Profile.v.giftIn; Profile.set({ giftIn: r.gifts }); toast(`收到${n}个好友礼包，开店时自动拆开`); }
@@ -29,7 +29,7 @@ const Pals = {
   },
   async face(name, fv) {
     if (name !== Cloud.name) this.faces.set(name, { fv, face: this.faces.get(name)?.face || '' });
-    try { const r = await Cloud.call('face_get', { p_token: Cloud.token, p_name: name }); if (r.err || (r.face && !okFace(r.face))) return; if (name === Cloud.name) { Cloud.keep('face', r.face); Cloud.keep('fv', String(r.fv)); meUI(); } else { this.faces.set(name, { fv: r.fv, face: r.face }); palsUI(); } }
+    try { const r = await Cloud.call('face_get', { p_token: Cloud.token, p_name: name }); if (r.err || (r.face && !okFace(r.face))) return; if (name === Cloud.name) { Cloud.keep('face', r.face); Cloud.keep('fv', String(r.fv)); meUI(); } else { this.faces.set(name, { fv: r.fv, face: r.face }); palsUI(); momUI(); } }
     catch (e) { if (name !== Cloud.name) this.faces.delete(name); }
   },
   asked(iv) { setText('ivT', `${iv.name}邀请你进房间${iv.code}`); $('invite').hidden = false; Sfx.play('go'); $('ivYes').onclick = () => { $('invite').hidden = true; goRoom(iv.code); }; clearTimeout(this.ivT); this.ivT = setTimeout(() => $('invite').hidden = true, 40000); },
