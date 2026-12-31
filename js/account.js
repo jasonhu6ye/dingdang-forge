@@ -51,7 +51,7 @@ function acctUI() {
   setText('acState', on ? Cloud.state : ''); $('acDelBox').hidden = !delAsk; for (const b of $('acct').querySelectorAll('button:not(#acX)')) b.disabled = acctBusy;
 }
 const acctMsg = s => setText('acMsg', s);
-async function acctDo(f) { if (acctBusy) return; acctBusy = true; acctMsg('请稍等…'); acctUI(); try { acctMsg(await f() || ''); } catch (e) { acctMsg('连不上服务器，稍后再试'); } acctBusy = false; acctUI(); }
+async function acctDo(f) { if (acctBusy) return; acctBusy = true; acctMsg('请稍等…'); acctUI(); try { acctMsg(await f() || ''); } catch (e) { acctMsg(/http 404/.test(e.message) ? '账号服务还没装好：要先在 Supabase 运行 setup.sql' : /http 40[13]/.test(e.message) ? '账号服务的密钥不对' : '连不上服务器，稍后再试'); } acctBusy = false; acctUI(); }
 function acctIn(kind) {
   const name = $('acName').value.trim(), pass = $('acPass').value;
   if (!/^[\u4e00-\u9fa5A-Za-z0-9_]{2,12}$/.test(name)) return acctMsg(ACCT_ERR.name); if (pass.length < 8 || new Blob([pass]).size > 72) return acctMsg(ACCT_ERR.pass);
