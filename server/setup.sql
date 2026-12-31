@@ -443,7 +443,7 @@ begin
     if p_pics is not null and jsonb_typeof(p_pics) <> 'array' then return '{"err":"pic"}'; end if;
     n := coalesce(jsonb_array_length(p_pics), 0);
     if char_length(b) > 200 or (b = '' and n = 0) then return '{"err":"long"}'; end if;
-    if n > 3 or exists(select 1 from jsonb_array_elements_text(coalesce(p_pics, '[]')) x(v) where v is null or length(v) > 70000 or v !~ '^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$') then return '{"err":"pic"}'; end if;
+    if n > 9 or (n > 3 and length(p_pics::text) > 520000) or exists(select 1 from jsonb_array_elements_text(coalesce(p_pics, '[]')) x(v) where v is null or length(v) > 70000 or v !~ '^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$') then return '{"err":"pic"}'; end if;
     if (select count(*) from forge.moms where uid = me and made > now() - interval '1 day') >= 10 then return '{"err":"many"}'; end if;
     insert into forge.moms(uid, body, pics) values (me, b, n) returning * into m;
     insert into forge.mompics select m.id, x.o - 1, x.v from jsonb_array_elements_text(coalesce(p_pics, '[]')) with ordinality x(v, o);
