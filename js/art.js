@@ -240,7 +240,7 @@ function drawHero(c, i, o = {}) {
   shape(c, h.cloth, L, q => { q.moveTo(-16, -40); q.lineTo(16, -40); q.quadraticCurveTo(26, -22, 22, -10); q.quadraticCurveTo(0, -3, -22, -10); q.quadraticCurveTo(-26, -22, -16, -40); });
   { shape(c, '#8a5a3c', 3.5, q => { q.moveTo(-10, -34); q.lineTo(12, -34); q.lineTo(17, -9); q.quadraticCurveTo(2, -5, -13, -9); q.closePath(); }); box(c, '#c98d5a', 3, -4, -22, 13, 9, 3); }
   ell(c, h.kind === 'panda' ? h.hair : h.skin, 4, -21, -24, 7.5, 7.5);
-  c.save(); c.translate(0, -68); drawHead(c, i, o.face || 'ok', 0, (t * .7 + i * .37) % 2.6 < .1); c.restore();
+  c.save(); c.translate(0, -68); drawHead(c, i, o.face || 'ok', 0, (t * .7 + i * .37) % 2.6 < .1); if (o.ht) hatOn(c, i, o.ht, t); c.restore();
   if (!back) weapon();
   c.restore();
 }
