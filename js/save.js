@@ -1,4 +1,5 @@
 // 个人存档：先存本机，再同步到账号（data/users/<id>/），换设备也能看到。没有保存权限的访客只留在本机。
+const LOGN = 20;   // 历史对局留多少局
 const num = (v, hi = 1e7) => clamp(Math.floor(Number(v) || 0), 0, hi);
 class Store {
   constructor(key, tidy, merge) { this.key = key; this.tidy = tidy; this.join = merge; this.v = tidy({}); this.doc = null; this.remote = null; this.busy = false; this.timer = 0; this.onChange = null; }
@@ -34,13 +35,13 @@ const Gallery = new Store('gallery', o => {
 // 档案：数字只增不减，合并时取大；每日任务按日期，日期新的为准
 const Profile = new Store('profile', o => ({
   hits: num(o.hits), broke: num(o.broke), games: num(o.games), wins: num(o.wins), best: num(o.best, 20), quests: num(o.quests), tower: num(o.tower, 20), shop: num(o.shop, 999), orders: num(o.orders), big: num(o.big), thief: num(o.thief), giftIn: num(o.giftIn), giftUse: num(o.giftUse), gave: num(o.gave), pals: num(o.pals, 999), beat: num(o.beat), likes: num(o.likes),
-  md: Array.from({ length: 12 }, (_, i) => [num(o.md?.[i]?.[0]), num(o.md?.[i]?.[1])]), log: (Array.isArray(o.log) ? o.log : []).slice(0, 8).map(x => [num(x?.[0], 11), num(x?.[1], 1), num(x?.[2], 1e15)]).filter(x => x[2]),   // 各模式的局数和胜场；最近8局
-  sig: String(o.sig ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 20), wear: num(o.wear, 40), sigAt: num(o.sigAt, 1e15),
+  md: Array.from({ length: 12 }, (_, i) => [num(o.md?.[i]?.[0]), num(o.md?.[i]?.[1])]), log: (Array.isArray(o.log) ? o.log : []).slice(0, LOGN).map(x => [num(x?.[0], 11), num(x?.[1], 1), num(x?.[2], 1e15), (Array.isArray(x?.[3]) ? x[3] : []).slice(0, 6).map(y => [String(y?.[0] ?? '').replace(/[\p{C}<>]/gu, '').slice(0, 12), clamp(Math.floor(Number(y?.[1]) || 0), -1, 99999), num(y?.[2], 9), num(y?.[3], 1)])]).filter(x => x[2]),   // 各模式的局数和胜场；最近的对局 [模式, 赢没赢, 时间, [[名字, 成绩, 名次, 是不是自己]]]
+  sig: String(o.sig ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 20), wear: num(o.wear, 40), ch: num(o.ch, 6), bg: num(o.bg, 12), lk: tidyLook(o.lk), pic: okPic(o.pic), own: DRESS.map((x, i) => num(o.own?.[i], 65535)), sigAt: num(o.sigAt, 1e15),
   dex: [0, 1, 2, 3, 4, 5].map(i => num(o.dex?.[i], 63)), day: /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '', dq: [0, 1, 2].map(i => num(o.dq?.[i], 9999))
 }), (a, b) => {
   const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests', 'tower', 'shop', 'orders', 'big', 'thief', 'giftIn', 'giftUse', 'gave', 'pals', 'beat', 'likes']) r[k] = Math.max(a[k], b[k]);
-  r.md = a.md.map((v, i) => [Math.max(v[0], b.md[i][0]), Math.max(v[1], b.md[i][1])]); r.log = [...new Map([...a.log, ...b.log].map(x => [x[2], x])).values()].sort((x, y) => y[2] - x[2]).slice(0, 8);
-  const z = b.sigAt >= a.sigAt ? b : a; r.sig = z.sig; r.wear = z.wear; r.sigAt = z.sigAt; r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
+  r.md = a.md.map((v, i) => [Math.max(v[0], b.md[i][0]), Math.max(v[1], b.md[i][1])]); r.log = [...new Map([...a.log, ...b.log].map(x => [x[2], x])).values()].sort((x, y) => y[2] - x[2]).slice(0, LOGN);
+  const z = b.sigAt >= a.sigAt ? b : a; r.sig = z.sig; r.wear = z.wear; r.ch = z.ch; r.bg = z.bg; r.lk = z.lk; r.pic = z.pic; r.own = a.own.map((v, i) => v | b.own[i]); r.sigAt = z.sigAt; r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
   r.dq = a.day === b.day ? a.dq.map((v, i) => Math.max(v, b.dq[i])) : (a.day > b.day ? a : b).dq; return r;
 });
 // 店铺进度：最后一次打烊时的店，时间新的为准；关门后存空的
@@ -68,7 +69,7 @@ const Me = {
     const p = Profile.v, old = this.day(), dq = old.map((v, i) => v + q[i]), news = [], before = MEDALS.map(m => m[4](p) >= m[5]);
     const done = QUESTS.filter((x, i) => old[i] < x[1] && dq[i] >= x[1]); const n = { ...p, day: today(), dq, quests: p.quests + done.length, dex: [...p.dex] };
     for (const k in add) n[k] += add[k]; if (o.lv) { n.best = Math.max(n.best, o.lv); if (o.t < 6) n.dex[o.t] |= 1 << Math.min(5, tierOf(o.lv)); }
-    if (o.md != null) { const w = add.wins ? 1 : 0; n.md = p.md.map((x, i) => i === o.md ? [x[0] + 1, x[1] + w] : x); n.log = [[o.md, w, Date.now()], ...p.log].slice(0, 8); metToday(); }
+    if (o.md != null) { const w = add.wins ? 1 : 0; n.md = p.md.map((x, i) => i === o.md ? [x[0] + 1, x[1] + w] : x); n.log = [[o.md, w, Date.now(), o.r || []], ...p.log].slice(0, LOGN); metToday(); }
     if (o.shop) n.shop = Math.max(n.shop, o.shop);
     if (o.tower) n.tower = Math.max(n.tower, o.tower);
     const lvl = this.level().n; Profile.set(n); done.forEach(x => news.push('每日任务完成：' + x[0])); MEDALS.forEach((m, i) => { if (!before[i] && m[4](Profile.v) >= m[5]) news.push('获得成就：' + m[0]); }); const now = this.level().n; if (now > lvl) { const h = HAMMERS.find(x => x[0] > lvl && x[0] <= now); news.push(`铁匠升到${now}级` + (h ? `，解锁${h[1]}` : '')); } return news;

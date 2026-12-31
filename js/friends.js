@@ -3,7 +3,7 @@ const FACE_BG = ['#ffb52e', '#ff7a6b', '#7ed9c4', '#8fc7ff', '#c9a6ff', '#ffb3dc
 const okFace = f => /^(p:[0-5]:[0-7]:[0-4]|i:[0-4]:data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*)$/.test(f || '') && f.length <= 14000;
 const imgs = new Map();
 function drawFace(cn, face, name) {   // 圆形头像；图片没下载好时先画默认的
-  let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) >>> 0; if (!okFace(face)) face = `p:${h % 6}:${(h >> 4) % 8}:0`;
+  let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) >>> 0; if (!okFace(face)) face = `p:${h % 6}:${(h >>> 4) % 8}:0`;
   const pic = face[0] === 'i', [, a, b, d] = face.split(':'), fr = FACE_FR[pic ? a : d] || FACE_FR[0]; let im = null;
   if (pic) { const src = face.slice(4); im = imgs.get(src); if (!im) { if (imgs.size > 90) imgs.clear(); im = new Image(); imgs.set(src, im); im.src = src; } if (!im.complete) im.addEventListener('load', () => cn.isConnected && drawFace(cn, face, name), { once: true }); }
   icon(cn, (q, w, H) => {

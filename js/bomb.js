@@ -138,7 +138,7 @@ function bombSum(B, V) {   // 回合结算榜
 }
 function bombEnd(B) {
   const M = Net.M, rk = id => id === B.win ? 1e9 : B.pt[id] * 10 + (B.out.includes(id) ? B.out.indexOf(id) / 10 : 0), L = [...M.pl].sort((a, b) => rk(b) - rk(a)); $('bEnd').hidden = false; $('bList').replaceChildren(...L.map((id, i) => { const d = tag('div', null, 'bl' + (i ? '' : ' win')), k = document.createElement('canvas'); const x = bX(B, id), t = tag('div'); t.append(tag('span', bName(id)), tag('small', `最高+${x[7]} 碎${x[5]}次 单回合${x[6]}分`)); d.append(tag('i', String(i + 1)), k, t, tag('b', `${B.pt[id]}分`)); requestAnimationFrame(() => icon(k, (q, w, H) => { q.translate(w / 2, H * .62); q.scale(H / 110, H / 110); drawHead(q, info(id).ch, i ? 'ok' : 'happy'); })); return d; }));
-  setText('bWin', B.win === Net.me ? '你赢了！' : `${info(B.win).nm}赢了！`); $('bOt').hidden = !B.ot.length; const w = B.win === Net.me ? 1 : 0; Sfx.play(w || !M.pl.includes(Net.me) ? 'win' : 'ko'); if (M.pl.includes(Net.me)) brag(Me.record({ games: 1, wins: w }, [0, 0, w], { md: 7 })); spark(VW / 2, VH * .3, 50, '#ffe04a');
+  setText('bWin', B.win === Net.me ? '你赢了！' : `${info(B.win).nm}赢了！`); $('bOt').hidden = !B.ot.length; const w = B.win === Net.me ? 1 : 0; Sfx.play(w || !M.pl.includes(Net.me) ? 'win' : 'ko'); if (M.pl.includes(Net.me)) brag(Me.record({ games: 1, wins: w }, [0, 0, w], { md: 7, r: L.map((id, i) => [info(id).nm, B.pt[id], i + 1, id === Net.me ? 1 : 0]) })); spark(VW / 2, VH * .3, 50, '#ffe04a');
 }
 /* ---------- 按钮 ---------- */
 $('bHit').onclick = () => bDo(3);

@@ -160,7 +160,7 @@ function onM(m) {   // 收到（或自己产生）新的对局状态
   else if (m.ph === 'coop') enterCoop();
   else if (m.ph === 'bomb') enterBomb(); else if (m.ph === 'party') enterParty();
   else if (m.ph === 'forge') { F = m.pl.includes(Net.me) ? newForge(m.id) : null; parts.length = pops.length = 0; for (const x in seenEv) delete seenEv[x]; show('forge'); buildTray(); if (F) { pops.push({ s: '开锤！', t: 0, big: 1, fill: '#ffe04a' }); Sfx.play('go'); toast(m.tw ? `${mode().n}：敲出+${mode().goal}就过关` : `${mode().n}：${mode().d}`); } }
-  else { duelT0 = T; duelSfx = 0; parts.length = pops.length = 0; $('endBox').hidden = true; show('duel'); Sfx.play('go'); const me = m.res.find(r => r.id === Net.me); if (me) { const w = me.rk === 1 ? 1 : 0; duelNews = m.tw ? Me.record({}, [0, 0, 0], { tower: w ? m.tw : 0 }) : Me.record({ games: 1, wins: w }, [0, 0, w], { md: m.md }); } else duelNews = []; }
+  else { duelT0 = T; duelSfx = 0; parts.length = pops.length = 0; $('endBox').hidden = true; show('duel'); Sfx.play('go'); const me = m.res.find(r => r.id === Net.me); if (me) { const w = me.rk === 1 ? 1 : 0; duelNews = m.tw ? Me.record({}, [0, 0, 0], { tower: w ? m.tw : 0 }) : Me.record({ games: 1, wins: w }, [0, 0, w], { md: m.md, r: [...m.res].sort((a, b) => a.rk - b.rk).map(x => [x.nm, x.lv, x.rk, x.id === Net.me ? 1 : 0]) }); } else duelNews = []; }
   push();
 }
 const gone = id => { if (isBot(id) || id === Net.me) return false; const q = Net.players.get(id); return !q || Date.now() - q.seen > 20000; };
@@ -304,6 +304,12 @@ function exCard(x) {
     b.textContent = '+' + x.lv; b.style.color = E.c; n.textContent = E.n + WNAME[x.t]; d.append(k, b, n); d.style.background = TINT[tr];
     requestAnimationFrame(() => { if (k.clientWidth) icon(k, (q, w, h) => { rays(q, w * .36, h * .4, w, 10, 'rgba(255,255,255,.13)', .2); weaponIcon(q, w * .72, h * .8, x.t, x.lv); }); }); return d;
 }
+function drawDex(q, w, h, dex) {
+      const l = 44, cw = (w - l) / 5, rh = (h - 22) / 6;
+      for (let j = 1; j < 6; j++) text(q, ELEMS[j].n, l + cw * (j - .5), 10, 14, INK, { line: 0 });
+      for (let i = 0; i < 6; i++) { const y = 22 + rh * i; text(q, WNAME[i], 0, y + rh / 2, 15, INK, { line: 0, align: 'left' });
+        for (let j = 1; j < 6; j++) { const x = l + cw * (j - 1), on = dex[i] >> j & 1; box(q, on ? TINT[j] : '#e9dcc6', on ? 2.5 : 0, x + 2, y + 2, cw - 4, rh - 4, 8); q.save(); q.translate(x + cw * .12, y + rh * .12); if (!on) q.globalAlpha = .16; weaponIcon(q, cw * .76, rh * .76, i, on ? j * 3 : 0); q.restore(); } }
+}
 function drawMedal(k, m, ok) { icon(k, (q, w, h) => { const R = h / 2 - 4, E = ELEMS[m[3]]; q.translate(w / 2, h / 2); ell(q, ok ? E.d : '#cbbfc4', 4, 0, 0, R, R); ell(q, ok ? E.glow || '#fff' : '#e6dcdf', 0, 0, 0, R - 6, R - 6); q.save(); if (!ok) q.globalAlpha = .28; q.rotate(-.7); q.scale(R / 62, R / 62); q.translate(-38, 0); drawWeapon(q, m[2], ok ? m[3] : 0); q.restore(); }); }
 let duelNews = [], bragQ = [], bragOn = false;
 function brag(a) { bragQ.push(...a); if (!bragOn && bragQ.length) { bragOn = true; (function go() { const s = bragQ.shift(); if (!s) { bragOn = false; return; } toast(s); setTimeout(go, 2300); })(); } }
@@ -321,12 +327,7 @@ function home() {   // 档案、任务、成就、图鉴
     if (screen !== 'menu') return;
     for (const [k, i, ok] of hs) icon(k, (q, w, h) => { q.globalAlpha = ok ? 1 : .35; q.translate(w / 2, h / 2); q.rotate(-.8); q.scale(.62, .62); q.translate(-28, 0); drawMallet(q, i); });
     for (const [k, m, ok] of cs) drawMedal(k, m, ok);
-    icon($('dex'), (q, w, h) => {
-      const l = 44, cw = (w - l) / 5, rh = (h - 22) / 6;
-      for (let j = 1; j < 6; j++) text(q, ELEMS[j].n, l + cw * (j - .5), 10, 14, INK, { line: 0 });
-      for (let i = 0; i < 6; i++) { const y = 22 + rh * i; text(q, WNAME[i], 0, y + rh / 2, 15, INK, { line: 0, align: 'left' });
-        for (let j = 1; j < 6; j++) { const x = l + cw * (j - 1), on = p.dex[i] >> j & 1; box(q, on ? TINT[j] : '#e9dcc6', on ? 2.5 : 0, x + 2, y + 2, cw - 4, rh - 4, 8); q.save(); q.translate(x + cw * .12, y + rh * .12); if (!on) q.globalAlpha = .16; weaponIcon(q, cw * .76, rh * .76, i, on ? j * 3 : 0); q.restore(); } }
-    });
+    icon($('dex'), (q, w, h) => drawDex(q, w, h, p.dex));
   });
 }
 Gallery.onChange = () => { if (screen === 'menu') { shelf(); home(); } };
@@ -510,6 +511,7 @@ function frame(ms) {
   const d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); if (screen === 'forge') for (const b of $('tray').children) b.dataset.s = ''; VW = w; VH = h; tray(); homeUI(); if (screen === 'menu') { shelf(); home(); } if (screen === 'coop') { coopSig = {}; goodsIcons(); } if (screen === 'bomb') { bSig = ''; bombIcons(); bombDom(); } if (screen === 'party') { ySig = ''; partyDom(); } }
   c.setTransform(d, 0, 0, d, 0, 0); c.lineJoin = 'round';
   if (screen === 'menu') drawMenu(); else if (screen === 'wait') drawWait(dt); else if (screen === 'forge') drawForge(dt); else if (screen === 'coop') drawCoop(dt); else if (screen === 'bomb') drawBomb(dt); else if (screen === 'party') drawParty(dt); else drawDuel(dt);
+  homeDraw();
 }
 
 /* ---------- 按钮 ---------- */
@@ -519,7 +521,7 @@ document.querySelectorAll('.snd').forEach(b => b.onclick = () => { Sfx.toggle();
 let quitT = 0;
 document.querySelectorAll('.quit').forEach(b => { b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'; b.onclick = () => { if ((screen === 'forge' || screen === 'coop' || screen === 'bomb' || screen === 'party') && Date.now() - quitT > 2500) { quitT = Date.now(); return toast('再点一次离开本局'); } leave(); }; });
 addEventListener('pointerdown', () => Sfx.init(), true); addEventListener('keydown', () => Sfx.init(), true);
-const pick = d => { hero = (hero + d + 6) % 6; save('hero', hero); Sfx.play('tap'); };
+const pick = d => { hero = (hero + d + 6) % 6; save('hero', hero); setLook({ ch: hero + 1 }); Sfx.play('tap'); };
 $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);
 $('nick').onchange = () => save('nick', nick());
 $('quick').onclick = () => { const r = Net.openRooms()[0]; r ? enter(r.c, true) : enter(code4(), 'new'); };

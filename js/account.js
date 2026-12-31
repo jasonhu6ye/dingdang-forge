@@ -8,7 +8,7 @@ const Cloud = {
     const r = await fetch(this.cfg.url.replace(/\/+$/, '') + '/rest/v1/rpc/dd_' + fn, { method: 'POST', headers: { apikey: this.cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
     if (!r.ok) throw Error('http ' + r.status); return await r.json() || {};
   },
-  pack() { const o = {}; for (const k in this.stores) o[k] = this.stores[k].v; return o; },
+  pack() { const o = {}; for (const k in this.stores) o[k] = this.stores[k].v; if (o.profile.pic && new Blob([JSON.stringify(o)]).size > 29000) o.profile = { ...o.profile, pic: '' }; return o; },
   take(d) { for (const k in this.stores) this.stores[k].put(d?.[k]); },
   say(s) { this.state = s; acctUI(); },
   drop() { this.token = ''; this.keep('token'); },   // 登录失效：本机进度留着，重新登录后接着存
