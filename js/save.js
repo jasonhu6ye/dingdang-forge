@@ -28,12 +28,12 @@ class Store {
 // 展品栏：强化等级最高的三件（同一件只算一次，按它到过的最高等级；之后碎了也保留）
 const Gallery = new Store('gallery', o => {
   const m = new Map();
-  for (const x of Array.isArray(o.items) ? o.items : []) { const q = { id: String(x?.id ?? '').slice(0, 40), t: num(x?.t, 14), lv: num(x?.lv, 15), at: num(x?.at, 1e15) }; if (!q.id || q.lv < 1) continue; const p = m.get(q.id); if (!p || q.lv > p.lv) m.set(q.id, q); }
+  for (const x of Array.isArray(o.items) ? o.items : []) { const q = { id: String(x?.id ?? '').slice(0, 40), t: num(x?.t, 14), lv: num(x?.lv, 20), at: num(x?.at, 1e15) }; if (!q.id || q.lv < 1) continue; const p = m.get(q.id); if (!p || q.lv > p.lv) m.set(q.id, q); }
   return { items: [...m.values()].sort((a, b) => b.lv - a.lv || a.at - b.at || (a.id < b.id ? -1 : 1)).slice(0, 3) };
 }, (a, b) => ({ items: [...a.items, ...b.items] }));
 // 档案：数字只增不减，合并时取大；每日任务按日期，日期新的为准
 const Profile = new Store('profile', o => ({
-  hits: num(o.hits), broke: num(o.broke), games: num(o.games), wins: num(o.wins), best: num(o.best, 15), quests: num(o.quests), tower: num(o.tower, 20), shop: num(o.shop, 999), orders: num(o.orders), big: num(o.big), thief: num(o.thief), giftIn: num(o.giftIn), giftUse: num(o.giftUse), gave: num(o.gave), pals: num(o.pals, 999), beat: num(o.beat),
+  hits: num(o.hits), broke: num(o.broke), games: num(o.games), wins: num(o.wins), best: num(o.best, 20), quests: num(o.quests), tower: num(o.tower, 20), shop: num(o.shop, 999), orders: num(o.orders), big: num(o.big), thief: num(o.thief), giftIn: num(o.giftIn), giftUse: num(o.giftUse), gave: num(o.gave), pals: num(o.pals, 999), beat: num(o.beat),
   dex: [0, 1, 2, 3, 4, 5].map(i => num(o.dex?.[i], 63)), day: /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '', dq: [0, 1, 2].map(i => num(o.dq?.[i], 9999))
 }), (a, b) => {
   const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests', 'tower', 'shop', 'orders', 'big', 'thief', 'giftIn', 'giftUse', 'gave', 'pals', 'beat']) r[k] = Math.max(a[k], b[k]);
@@ -47,12 +47,12 @@ const QUESTS = [['敲满30锤', 30], ['敲出一件+7', 1], ['赢下一局', 1]]
 const TITLES = [[30, '锻神'], [22, '锻造宗师'], [15, '锻造大师'], [10, '锻造师'], [6, '熟练铁匠'], [3, '小铁匠'], [1, '打铁学徒']];
 const MEDALS = [ // 名字, 条件说明, 兵器, 品阶, 进度, 目标
   ['开炉', '累计敲10锤', 1, 1, p => p.hits, 10], ['首胜', '赢下第一局', 0, 2, p => p.wins, 1], ['紫电', '敲出+7', 3, 3, p => p.best, 7], ['鎏金', '敲出+10', 2, 4, p => p.best, 10],
-  ['神兵', '敲出+13', 4, 5, p => p.best, 13], ['登顶', '敲出满级+15', 0, 5, p => p.best, 15], ['常胜', '赢下10局', 1, 4, p => p.wins, 10], ['碎碎平安', '敲碎50个', 5, 3, p => p.broke, 50],
+  ['神兵', '敲出+13', 4, 5, p => p.best, 13], ['登顶', '敲出+15', 0, 5, p => p.best, 15], ['常胜', '赢下10局', 1, 4, p => p.wins, 10], ['碎碎平安', '敲碎50个', 5, 3, p => p.broke, 50],
   ['登塔', '百炼塔过5层', 2, 2, p => p.tower, 5], ['塔主', '百炼塔过20层', 0, 5, p => p.tower, 20], ['老铁匠', '累计敲500锤', 1, 5, p => p.hits, 500], ['收藏家', '图鉴点亮15格', 4, 4, p => p.dex.reduce((a, v) => a + [1, 2, 3, 4, 5].filter(i => v >> i & 1).length, 0), 15],
   ['开张', '开店交第1单', 1, 1, p => p.orders, 1], ['老主顾', '累计交30单', 5, 3, p => p.orders, 30], ['金字招牌', '店铺撑过5天', 3, 4, p => p.shop, 5], ['百年老店', '店铺撑过10天', 4, 5, p => p.shop, 10],
   ['大单王', '完成5个大委托', 0, 4, p => p.big, 5], ['神捕', '抓住5个小偷', 3, 3, p => p.thief, 5],
   ['好伙伴', '有3个好友', 2, 2, p => p.pals, 3], ['热心肠', '给好友送礼20次', 5, 4, p => p.gave, 20],
-  ['行业第一', '赢对手铁铺3次', 0, 5, p => p.beat, 3], ['大富翁', '累计交200单', 1, 5, p => p.orders, 200]
+  ['行业第一', '赢对手铁铺3次', 0, 5, p => p.beat, 3], ['大富翁', '累计交200单', 1, 5, p => p.orders, 200], ['至尊', '敲出+17', 2, 6, p => p.best, 17], ['满级之神', '敲出满级+20', 4, 6, p => p.best, 20]
 ];
 const Me = {
   day() { const p = Profile.v, d = today(); return p.day === d ? p.dq : [0, 0, 0]; },
@@ -63,7 +63,7 @@ const Me = {
   record(add = {}, q = [0, 0, 0], o = {}) {
     const p = Profile.v, old = this.day(), dq = old.map((v, i) => v + q[i]), news = [], before = MEDALS.map(m => m[4](p) >= m[5]);
     const done = QUESTS.filter((x, i) => old[i] < x[1] && dq[i] >= x[1]); const n = { ...p, day: today(), dq, quests: p.quests + done.length, dex: [...p.dex] };
-    for (const k in add) n[k] += add[k]; if (o.lv) { n.best = Math.max(n.best, o.lv); if (o.t < 6) n.dex[o.t] |= 1 << tierOf(o.lv); }
+    for (const k in add) n[k] += add[k]; if (o.lv) { n.best = Math.max(n.best, o.lv); if (o.t < 6) n.dex[o.t] |= 1 << Math.min(5, tierOf(o.lv)); }
     if (o.shop) n.shop = Math.max(n.shop, o.shop);
     if (o.tower) n.tower = Math.max(n.tower, o.tower);
     const lvl = this.level().n; Profile.set(n); done.forEach(x => news.push('每日任务完成：' + x[0])); MEDALS.forEach((m, i) => { if (!before[i] && m[4](Profile.v) >= m[5]) news.push('获得成就：' + m[0]); }); const now = this.level().n; if (now > lvl) { const h = HAMMERS.find(x => x[0] > lvl && x[0] <= now); news.push(`铁匠升到${now}级` + (h ? `，解锁${h[1]}` : '')); } return news;

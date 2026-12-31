@@ -18,7 +18,7 @@ const Net = {
     const out = new Map();
     for (const p of this.lobby?.peers() || []) {
       const r = p.presence.rm;
-      if (!p.sameTab && r && /^\d{4}$/.test(r.c) && r.n >= 1 && r.n < 4) out.set(r.c, { c: r.c, n: r.n | 0, by: String(r.by || '').slice(0, 8), m: r.m | 0 });
+      if (!p.sameTab && r && /^\d{4}$/.test(r.c) && r.n >= 1 && r.n < capOf(r.m)) out.set(r.c, { c: r.c, n: r.n | 0, by: String(r.by || '').slice(0, 8), m: r.m | 0 });
     }
     return [...out.values()].sort((a, b) => b.n - a.n || (a.c < b.c ? -1 : 1));
   },
@@ -37,7 +37,7 @@ const Net = {
     if (this.room !== nr) throw Error('gone');
     const o = has();
     if (!o.length && !create) { this.leave(); throw Error('empty'); }
-    if (o.length >= 4) { this.leave(); throw Error('full'); }
+    if (o.length >= capOf(o.find(p => p.p.m)?.p.m.md)) { this.leave(); throw Error('full'); }
     this.mine.ord = o.length ? Math.max(...o.map(p => p.ord)) + 1 : 1;
     if (!o.length) { this.host = true; this.auth = this.me; }
     this.quiet = Date.now() + 5000;

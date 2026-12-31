@@ -20,9 +20,10 @@ const ELEMS = [
   { n: '精品', c: '#7fd8ff', d: '#2f97d8', glow: '#aeeaff' },
   { n: '史诗', c: '#c79bff', d: '#8246e0', glow: '#dfc4ff' },
   { n: '传说', c: '#ffd84a', d: '#e89a00', glow: '#fff0a0' },
-  { n: '神器', c: '#ff6b4a', d: '#d11f3a', glow: '#ffb03a' }
+  { n: '神器', c: '#ff6b4a', d: '#d11f3a', glow: '#ffb03a' },
+  { n: '至尊', c: '#ff9df0', d: '#c02ab8', glow: '#ffd0fa' }
 ];
-const tierOf = lv => lv < 1 ? 0 : Math.min(5, 1 + Math.floor((lv - 1) / 3));
+const tierOf = lv => lv < 1 ? 0 : Math.min(6, 1 + Math.floor((lv - 1) / 3));   // +16起是至尊
 const WNAME = ['大剑', '巨锤', '长枪', '双刀', '神弩', '铁锅', '头盔', '铠甲', '战靴', '盾牌', '弯弓', '法杖', '战斧', '镰刀', '战旗'];   // 第7种起只在合伙开店里出现，盾牌起要先有图纸
 
 function shape(c, fill, lw, path) {

@@ -1,7 +1,7 @@
-// 冲到 +1…+15 的成功率；失败后碎掉的概率（其余为退1级）。改数值只改这两行。
-const RATE = [100, 92, 84, 75, 60, 56, 50, 45, 40, 34, 28, 23, 18, 14, 10];
-const BREAK = [0, .1, .1, .15, .2, .25, .3, .35, .4, .45, .5, .55, .6, .65, .7];
-const MAX = 15, CRIT = .06;   // CRIT：成功时直接升2级的机会
+// 冲到 +1…+20 的成功率；失败后碎掉的概率（其余为退1级）。改数值只改这两行。
+const RATE = [100, 92, 84, 75, 60, 56, 50, 45, 40, 34, 28, 23, 18, 14, 10, 9, 8, 7, 6, 5];
+const BREAK = [0, .1, .1, .15, .2, .25, .3, .35, .4, .45, .5, .55, .6, .65, .7, .72, .74, .76, .78, .8];
+const MAX = 20, CRIT = .06;   // CRIT：成功时直接升2级的机会
 // 模式：b 胚子数，s 秒数，up 成功率加成，dead 失败必碎，sum 比最高三件总和，goal 先到这个等级就赢，hex 敲出+7以上坑对手，bg 电脑收手等级
 const MODES = [
   { n: '经典赛', d: '10个胚子，2分钟，比谁的一件等级最高', b: 10, s: 120 },
@@ -10,8 +10,10 @@ const MODES = [
   { n: '三件套', d: '比等级最高的三件加起来有多高', b: 10, s: 150, sum: 1, bg: 5 },
   { n: '竞速赛', d: '谁先敲出+10谁赢，超时就比等级', b: 10, s: 150, goal: 10 },
   { n: '互坑赛', d: '每次敲到+7以上，随机让一个对手退1级', b: 10, s: 120, hex: 1 },
-  { n: '合伙开店', d: '1到4人合作接订单、打装备、赚金币、升级店铺', b: 10, s: 120, coop: 1 }
+  { n: '合伙开店', d: '1到4人合作接订单、打装备、赚金币、升级店铺', b: 10, s: 120, coop: 1 },
+  { n: '传炸弹', d: '2到6人轮流敲同一件，碎在谁手上谁这回合没分', b: 1, s: 180, max: 6 }
 ];
+const capOf = md => MODES[md]?.max || 4;   // 各模式最多几个人
 // 百炼塔：单人闯关，每层在限定胚子和时间内敲出目标等级；每逢5的倍数是失败必碎的险关
 const FLOORS = 20;
 const floorOf = f => { const dead = f % 5 === 0; return { n: `百炼塔 第${f}层`, b: dead ? 8 : [8, 6, 7][f % 3], s: 75, goal: dead ? 4 + f / 5 : Math.min(11, 4 + Math.floor(f * .36)), up: dead ? 10 : 0, dead: dead ? 1 : 0 }; };
@@ -47,10 +49,10 @@ const nick = () => clean($('nick').value) || '无名铁匠';
 
 /* ---------- 界面切换 ---------- */
 function show(s) {
-  screen = s; document.body.dataset.s = s; for (const x of ['menu', 'wait', 'forge', 'duel', 'coop']) $(x).hidden = x !== s;
+  screen = s; document.body.dataset.s = s; for (const x of ['menu', 'wait', 'forge', 'duel', 'coop', 'bomb']) $(x).hidden = x !== s;
   if (s === 'menu') { shelf(); home(); }
-  if (s === 'coop') requestAnimationFrame(goodsIcons);
-  Sfx.setMode(s === 'forge' ? 'fight' : 'menu');
+  if (s === 'coop') requestAnimationFrame(goodsIcons); if (s === 'bomb') requestAnimationFrame(bombIcons);
+  Sfx.setMode(s === 'forge' || s === 'bomb' ? 'fight' : 'menu');
 }
 let waitCode = '', toastT; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 2200); }
 function setText(id, s) { const e = $(id); if (e.textContent !== s) e.textContent = s; }
@@ -65,7 +67,7 @@ function lobbyUI() {
   if (screen !== 'menu') return;
   const rs = on ? Net.openRooms().slice(0, 6) : []; $('rooms').hidden = !rs.length;
   const sig = JSON.stringify(rs); if (sig === $('rooms').dataset.s) return; $('rooms').dataset.s = sig;
-  $('rooms').replaceChildren(...rs.map(r => { const b = document.createElement('button'); b.textContent = `${clean(r.by) || '朋友'}的${MODES[r.m]?.n || '房间'} ${r.n}/4`; b.onclick = () => enter(r.c, false); return b; }));
+  $('rooms').replaceChildren(...rs.map(r => { const b = document.createElement('button'); b.textContent = `${clean(r.by) || '朋友'}的${MODES[r.m]?.n || '房间'} ${r.n}/${capOf(r.m)}`; b.onclick = () => enter(r.c, false); return b; }));
 }
 async function enter(code, create) {
   if (busy) return; busy = true; lobbyUI(); toast('正在进入房间…');
@@ -87,14 +89,14 @@ function leave() {
 Net.onEnd = () => { toast('和房间断开了'); leave(); };
 Net.onLobby = () => { lobbyUI(); if (Net.status === 'on' && !autoJoined) { autoJoined = true; const m = /^#r-(\d{4})$/.exec(location.hash); if (m && screen === 'menu') enter(m[1], true); } };
 let autoJoined = false;
-Net.onPlayers = () => { if (Net.host && isCoop()) hostActs(); };
+Net.onPlayers = () => { if (Net.host && isCoop()) hostActs(); if (Net.host && Net.M?.ph === 'bomb') bombActs(); };
 Net.onHost = () => { if (!Net.M) Net.M = newM(1); if (isCoop()) SH = readShop(Net.M.shop); if (Net.M.ph === 'forge') { phaseEnd = Date.now() + Net.M.left * 1000; for (const id of Net.M.pl) if (isBot(id) && !bots[id]) bots[id] = newBot(); } toast('原房主离开，你来当房主'); };
 Net.onM = m => onM(m);
 
 /* ---------- 对局：房主推进，其他人跟随 ---------- */
 function people() { return [...Net.players.values()].filter(p => p.ord > 0).sort((a, b) => a.ord - b.ord); }
 function roster(M) {   // 等待室里的四个位置
-  const a = people().slice(0, 4).map(p => p.id); for (let i = 0; i < (MODES[M?.md]?.coop ? 0 : M?.bn || 0) && a.length < 4; i++) a.push('bot' + i); return a;
+  const cap = capOf(M?.md), a = people().slice(0, cap).map(p => p.id); for (let i = 0; i < (MODES[M?.md]?.coop ? 0 : M?.bn || 0) && a.length < cap; i++) a.push('bot' + i); return a;
 }
 function info(id) {
   const M = Net.M; const r = M?.res?.find?.(x => x.id === id); 
@@ -109,7 +111,7 @@ function stat(id) {   // 某人在本局的锻造状态
 }
 function startMatch() {
   if (mode().coop) return startCoop(!!savedShop());
-  const M = Net.M, pl = roster(M); if (pl.length < 2) return toast('至少要两个人，可以加电脑');
+  if (Net.M.md === 7) return bombStart(); const M = Net.M, pl = roster(M); if (pl.length < 2) return toast('至少要两个人，可以加电脑');
   const used = new Set(pl.filter(i => !isBot(i)).map(i => info(i).ch)), free = [0, 1, 2, 3, 4, 5].filter(i => !used.has(i)).sort(() => Math.random() - .5);
   Net.M = { ...M, id: 1 + rnd(1e6), ph: 'forge', pl, bc: free.slice(0, 3), left: mode().s, tw: 0, res: null };
   bots = {}; for (const id of pl) if (isBot(id)) bots[id] = newBot();
@@ -126,18 +128,20 @@ function finish() {
   Net.M = { ...M, ph: 'duel', res }; onM(Net.M);
 }
 function onM(m) {   // 收到（或自己产生）新的对局状态
-  if (!['wait', 'forge', 'duel', 'coop'].includes(m.ph)) return;
+  if (!['wait', 'forge', 'duel', 'coop', 'bomb'].includes(m.ph)) return;
   if (!Array.isArray(m.pl) || (m.ph === 'duel' && !Array.isArray(m.res))) return;
-  if (!Net.host) m = { ...m, pl: m.pl.slice(0, 4).map(String), res: Array.isArray(m.res) ? m.res.slice(0, 4).map(r => ({ id: String(r.id), nm: clean(r.nm), ch: clamp(r.ch | 0, 0, 5), t: clamp(r.t | 0, 0, 5), lv: clamp(r.lv | 0, -1, MAX * 3), top: clamp(r.top | 0, 0, MAX), left: clamp(r.left | 0, 0, 10), rk: r.rk | 0 })) : null };
+  if (!Net.host) m = { ...m, pl: m.pl.slice(0, 6).map(String), res: Array.isArray(m.res) ? m.res.slice(0, 4).map(r => ({ id: String(r.id), nm: clean(r.nm), ch: clamp(r.ch | 0, 0, 5), t: clamp(r.t | 0, 0, 5), lv: clamp(r.lv | 0, -1, MAX * 3), top: clamp(r.top | 0, 0, MAX), left: clamp(r.left | 0, 0, 10), rk: r.rk | 0 })) : null };
   if (m.ph === 'coop' && !Net.host) { const S = readShop(m.shop); if (!S) return; m = { ...m, shop: S }; }
+  if (m.ph === 'bomb' && !Net.host) { const B = readBomb(m.bm, m.pl); if (!B) return; m = { ...m, bm: B }; }
   if (!MODES[m.md]) m = { ...m, md: 0 };
   if (!solo && m.tw) m = { ...m, tw: 0 };
   Net.M = m;
   const k = m.id + m.ph, isNew = k !== key;
   if (m.ph === 'forge') { const e = Date.now() + clamp(+m.left || 0, 0, 300) * 1000; if (isNew || Math.abs(e - phaseEnd) > 1500) phaseEnd = e; }
-  if (!isNew) { if (m.ph === 'coop') coopDom(); return; } key = k; $('help').hidden = true;
+  if (!isNew) { if (m.ph === 'coop') coopDom(); if (m.ph === 'bomb') bombDom(); return; } key = k; $('help').hidden = true;
   if (m.ph === 'wait') { F = SH = C = null; show('wait'); }
   else if (m.ph === 'coop') enterCoop();
+  else if (m.ph === 'bomb') enterBomb();
   else if (m.ph === 'forge') { F = m.pl.includes(Net.me) ? newForge(m.id) : null; parts.length = pops.length = 0; for (const x in seenEv) delete seenEv[x]; show('forge'); buildTray(); if (F) { pops.push({ s: '开锤！', t: 0, big: 1, fill: '#ffe04a' }); Sfx.play('go'); toast(m.tw ? `${mode().n}：敲出+${mode().goal}就过关` : `${mode().n}：${mode().d}`); } }
   else { duelT0 = T; duelSfx = 0; parts.length = pops.length = 0; $('endBox').hidden = true; show('duel'); Sfx.play('go'); const me = m.res.find(r => r.id === Net.me); if (me) { const w = me.rk === 1 ? 1 : 0; duelNews = m.tw ? Me.record({}, [0, 0, 0], { tower: w ? m.tw : 0 }) : Me.record({ games: 1, wins: w }, [0, 0, w]); } else duelNews = []; }
   push();
@@ -145,7 +149,9 @@ function onM(m) {   // 收到（或自己产生）新的对局状态
 const gone = id => { if (isBot(id) || id === Net.me) return false; const q = Net.players.get(id); return !q || Date.now() - q.seen > 20000; };
 function push() {
   const b = Net.host ? Object.fromEntries(Object.entries(bots).map(([k, v]) => [k, v.pub])) : null;
-  Net.send({ nm: nick(), ch: hero, a: C?.a.length ? C.a : null, s: F?.pub || null, b });
+  const M = Net.M, B = Net.host && M?.ph === 'bomb' && M.bm; if (B) Net.M = { ...M, bm: packBomb(B) };
+  Net.send({ nm: nick(), ch: hero, ba: BV?.ba && M?.ph === 'bomb' ? BV.ba : null, be: BV?.be[0] ? BV.be : null, a: C?.a.length ? C.a : null, s: F?.pub || null, b });
+  if (B) Net.M = M;   // 广播取整后的时间，自己留精确的
 }
 
 /* ---------- 强化 ---------- */
@@ -234,7 +240,7 @@ setInterval(() => {
   const now = Date.now(), dt = Math.min(1, (now - lastTick) / 1000); if (now - lastTick > 2500) Net.quiet = now + 4000; lastTick = now;
   Net.resolve(); const M = Net.M;
   if (M && screen !== 'menu') {
-    if (M.ph === 'coop') coopTick(dt);
+    if (M.ph === 'coop') coopTick(dt); if (M.ph === 'bomb') bombTick(dt);
     if (M.ph === 'forge') {
       if (now > phaseEnd) submit(true);
       if (Net.host) {
@@ -248,7 +254,7 @@ setInterval(() => {
       feed();
     }
     push();
-    if (!solo) Net.advertise(Net.host && (M.ph === 'wait' || M.ph === 'coop') && roster(M).length < 4 ? { c: Net.code, n: people().length, by: nick(), m: M.md } : null);
+    if (!solo) Net.advertise(Net.host && (M.ph === 'wait' || M.ph === 'coop') && roster(M).length < capOf(M.md) ? { c: Net.code, n: people().length, by: nick(), m: M.md } : null);
   }
   dom();
 }, 200);
@@ -271,7 +277,7 @@ function buildTray() {
   $('props').replaceChildren(...F.props.map(p => { const b = document.createElement('button'), k = document.createElement('canvas'), t = document.createElement('span'); t.textContent = PROPS[p.k][0]; b.title = PROPS[p.k][1]; b.setAttribute('aria-label', PROPS[p.k].join('：')); b.append(k, t); b.onclick = () => useProp(p); requestAnimationFrame(() => icon(k, (q, w, h) => { q.translate(w / 2, h / 2); q.scale(w / 34, w / 34); drawProp(q, p.k); })); return b; }));
   $('says').hidden = true; tray();
 }
-const TINT = ['#6b5a52', '#5b6b80', '#1f5f94', '#5a2f9e', '#a8660a', '#9c1f2e'];
+const TINT = ['#6b5a52', '#5b6b80', '#1f5f94', '#5a2f9e', '#a8660a', '#9c1f2e', '#8a1f86'];
 function shelf() {   // 主页展品栏
   $('show').replaceChildren(...[0, 1, 2].map(i => {
     const x = Gallery.v.items[i], d = document.createElement('div'); d.className = 'ex' + (x ? '' : ' no'); if (!x) { d.textContent = '虚位以待'; return d; }
@@ -328,7 +334,7 @@ function dom() {
   if (screen === 'wait') {
     [...$('modes').children].forEach((b, i) => { b.className = i === (M.md | 0) ? 'on' : ''; b.disabled = !Net.host; b.setAttribute('aria-pressed', i === (M.md | 0)); }); setText('mdD', mode().d);
     const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; $('frInv').hidden = !window.DD_CLOUD || !Cloud.token; if (!$('frInv').hidden && waitCode !== Net.code) { waitCode = Net.code; Pals.poll(); } waitPals(); const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : '开始锻造');
-    setText('botN', `电脑对手 ${roster(M).filter(isBot).length} 个`); $('start').disabled = n < 2 && !co; $('bm').disabled = !M.bn; $('bp').disabled = n >= 4;
+    setText('botN', `电脑对手 ${roster(M).filter(isBot).length} 个`); $('start').disabled = n < 2 && !co; $('bm').disabled = !M.bn; $('bp').disabled = n >= capOf(M.md);
     setText('waitNote', Net.host && co ? (n < 2 ? '一个人也能开，朋友可以随时进来帮忙' : `${n} 位合伙人就位`) : Net.host ? (n < 2 ? '等朋友进来，或者加个电脑对手' : `${n} 人就位，随时可以开锤`) : '等房主开始');
   }
   if (screen === 'forge') {
@@ -374,13 +380,13 @@ function drawMenu() {
 }
 function drawWait() {
   sunburst('#1fa99a', '#35bfae', VW / 2, VH * .3);
-  const r = $('wait').querySelector('.gap').getBoundingClientRect(), y = r.bottom - 28, ids = roster(Net.M), w = Math.min(VW, 560) / 4, s = clamp(Math.min(w / 88, r.height / 170), .6, 1.5);
+  const r = $('wait').querySelector('.gap').getBoundingClientRect(), y = r.bottom - 28, ids = roster(Net.M), cap = capOf(Net.M.md), w = Math.min(VW, cap > 4 ? 780 : 560) / cap, s = clamp(Math.min(w / 88, r.height / 170), .6, 1.5);
   ground(y - 8, '#8fe0c8', '#0f6a66');
   text(c, solo ? '单人练习' : '铁匠集合！', VW / 2, r.top + 16, 36, '#ffd23f', { rot: -.04 });
-  for (let i = 0; i < 4; i++) {
-    const x = VW / 2 + (i - 1.5) * w, id = ids[i]; c.fillStyle = 'rgba(43,26,46,.28)'; c.beginPath(); c.ellipse(x, y, 32 * s, 9 * s, 0, 0, TAU); c.fill();
+  for (let i = 0; i < cap; i++) {
+    const x = VW / 2 + (i - (cap - 1) / 2) * w, id = ids[i]; c.fillStyle = 'rgba(43,26,46,.28)'; c.beginPath(); c.ellipse(x, y, 32 * s, 9 * s, 0, 0, TAU); c.fill();
     if (!id) { text(c, '空位', x, y - 34 * s, 17, 'rgba(255,255,255,.9)'); continue; }
-    const n = info(id); c.save(); c.translate(x, y); c.scale(s, s); drawHero(c, n.ch, { t: T + i, ang: i < 2 ? -.3 : Math.PI + .3, face: 'ok' }); c.restore();
+    const n = info(id); c.save(); c.translate(x, y); c.scale(s, s); drawHero(c, n.ch, { t: T + i, ang: i < cap / 2 ? -.3 : Math.PI + .3, face: 'ok' }); c.restore();
     text(c, n.nm, x, y + 20, 16, id === Net.me ? '#ffd23f' : '#fff', { max: w - 6 }); if (id === Net.auth) text(c, '房主', x, y - 122 * s, 15, '#fff', { ink: '#e8372c' });
   }
 }
@@ -472,9 +478,9 @@ function drawDuel(dt) {
 let prev = 0;
 function frame(ms) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (ms - prev) / 1000 || 0); prev = ms; T += dt;
-  const d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); if (screen === 'forge') for (const b of $('tray').children) b.dataset.s = ''; VW = w; VH = h; tray(); if (screen === 'menu') { shelf(); home(); } if (screen === 'coop') { coopSig = {}; goodsIcons(); } }
+  const d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); if (screen === 'forge') for (const b of $('tray').children) b.dataset.s = ''; VW = w; VH = h; tray(); if (screen === 'menu') { shelf(); home(); } if (screen === 'coop') { coopSig = {}; goodsIcons(); } if (screen === 'bomb') { bSig = ''; bombIcons(); bombDom(); } }
   c.setTransform(d, 0, 0, d, 0, 0); c.lineJoin = 'round';
-  if (screen === 'menu') drawMenu(); else if (screen === 'wait') drawWait(); else if (screen === 'forge') drawForge(dt); else if (screen === 'coop') drawCoop(dt); else drawDuel(dt);
+  if (screen === 'menu') drawMenu(); else if (screen === 'wait') drawWait(); else if (screen === 'forge') drawForge(dt); else if (screen === 'coop') drawCoop(dt); else if (screen === 'bomb') drawBomb(dt); else drawDuel(dt);
 }
 
 /* ---------- 按钮 ---------- */
@@ -482,7 +488,7 @@ const spk = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const sndUI = () => document.querySelectorAll('.snd').forEach(b => b.innerHTML = spk(Sfx.on)); sndUI();
 document.querySelectorAll('.snd').forEach(b => b.onclick = () => { Sfx.toggle(); sndUI(); });
 let quitT = 0;
-document.querySelectorAll('.quit').forEach(b => { b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'; b.onclick = () => { if ((screen === 'forge' || screen === 'coop') && Date.now() - quitT > 2500) { quitT = Date.now(); return toast('再点一次离开本局'); } leave(); }; });
+document.querySelectorAll('.quit').forEach(b => { b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'; b.onclick = () => { if ((screen === 'forge' || screen === 'coop' || screen === 'bomb') && Date.now() - quitT > 2500) { quitT = Date.now(); return toast('再点一次离开本局'); } leave(); }; });
 addEventListener('pointerdown', () => Sfx.init(), true); addEventListener('keydown', () => Sfx.init(), true);
 const pick = d => { hero = (hero + d + 6) % 6; save('hero', hero); Sfx.play('tap'); };
 $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);
@@ -492,7 +498,7 @@ $('make').onclick = () => enter(code4(), 'new');
 $('joinBtn').onclick = () => { const v = $('codeIn').value.trim(); /^\d{4}$/.test(v) ? enter(v, false) : toast('请输入四位数字房间码'); };
 $('codeIn').onkeydown = e => { if (e.key === 'Enter') $('joinBtn').click(); };
 $('solo').onclick = () => { solo = true; Net.solo(); Net.M = { ...newM(1), bn: 2 }; key = ''; onM(Net.M); dom(); };
-const setBots = d => { if (!Net.host || Net.M.ph !== 'wait') return; Net.M = { ...Net.M, bn: clamp(roster(Net.M).filter(isBot).length + d, 0, 3) }; dom(); push(); };
+const setBots = d => { if (!Net.host || Net.M.ph !== 'wait') return; Net.M = { ...Net.M, bn: clamp(roster(Net.M).filter(isBot).length + d, 0, capOf(Net.M.md) - 1) }; dom(); push(); };
 $('bm').onclick = () => setBots(-1); $('bp').onclick = () => setBots(1);
 $('fresh').onclick = () => { if (Net.host && Net.M?.ph === 'wait') { if (Date.now() - quitT > 2500) { quitT = Date.now(); return toast('旧进度会清掉，再点一次确定'); } setSaved(null); startCoop(false); } };
 $('coopBtn').onclick = () => { save('mode', 6); if (Net.status === 'on') enter(code4(), 'new'); else $('solo').click(); };
@@ -502,7 +508,7 @@ $('hit').onclick = strike; $('sub').onclick = () => submit(false);
 $('again').onclick = () => { if (!Net.host) return; if (Net.M.tw) return startTower(Net.M.tw + (Net.M.res[0].rk === 1 ? 1 : 0)); Net.M = { ...Net.M, id: Net.M.id + 1, ph: 'wait', res: null, pl: [] }; bots = {}; onM(Net.M); };
 $('bye').onclick = leave;
 $('qBtn').onclick = () => $('help').hidden = false; $('hOk').onclick = () => $('help').hidden = true;
-$('modes').replaceChildren(...MODES.map((m, i) => { const b = document.createElement('button'); b.textContent = m.n; b.onclick = () => { if (!Net.host || Net.M?.ph !== 'wait') return; Net.M = { ...Net.M, md: i }; save('mode', i); Sfx.play('tap'); dom(); push(); }; return b; }));
+$('modes').replaceChildren(...MODES.map((m, i) => { const b = document.createElement('button'); b.textContent = m.n; b.onclick = () => { if (!Net.host || Net.M?.ph !== 'wait') return; if (people().length > capOf(i)) return toast(`${m.n}最多${capOf(i)}个人`); Net.M = { ...Net.M, md: i, bn: Math.min(Net.M.bn, capOf(i) - 1) }; save('mode', i); Sfx.play('tap'); dom(); push(); }; return b; }));
 const lines = a => a.map(([n, d]) => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = n + '：'; p.append(b, d); return p; });
 $('mdList').replaceChildren(...lines(MODES.map(m => [m.n, m.d]))); $('prList').replaceChildren(...lines(PROPS));
 $('tower').onclick = () => startTower(Math.min(FLOORS, Profile.v.tower + 1));

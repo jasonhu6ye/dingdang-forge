@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>叮当大乱锻</title>
-<meta name="description" content="Q版漫画画风的多人锻造PK网页小游戏。2到4人进同一个房间，按概率强化武器胚子，失败会退级或碎掉，等级高者获胜。有六种对战模式、1到4人合作的合伙开店经营模式、单人闯关百炼塔、道具和炉火事件。支持房间码、快速匹配和单人练习，主页有展品栏、铁匠档案、每日任务、成就和兵器图鉴。Chibi comic multiplayer weapon enhancement forging game.">
+<meta name="description" content="Q版漫画画风的多人锻造PK网页小游戏。2到6人进同一个房间，按概率强化武器胚子，失败会退级或碎掉，等级高者获胜。有七种对战模式、1到4人合作的合伙开店经营模式、单人闯关百炼塔、道具和炉火事件。支持房间码、快速匹配和单人练习，主页有展品栏、铁匠档案、每日任务、成就和兵器图鉴。Chibi comic multiplayer weapon enhancement forging game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
 <style>
 :root{--ink:#2b1a2e;--y:#ffd23f;--r:#e8372c;--w:#fffaf0;--t:#1fa99a}
@@ -31,7 +31,7 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 #riv{display:flex;gap:6px;min-height:58px}.rv{flex:1;display:flex;align-items:center;gap:4px;background:var(--w);border:3px solid var(--ink);border-radius:14px;padding:2px 6px 2px 2px;font-size:14px;line-height:1.15}
 .rv canvas{width:44px;height:48px;flex:none}.rv b{font-weight:400;font-size:19px;color:var(--r)}.rv span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv.ok{background:#c9f2d8}.rv.off{opacity:.55}
 .odds{display:flex;height:34px;border:3.5px solid var(--ink);border-radius:12px;overflow:hidden;font-size:15px;color:#fff;background:var(--ink);gap:3px}
-.odds div{display:grid;place-items:center;white-space:nowrap;overflow:hidden;transition:flex-basis .2s;flex:0 0 auto}#o1,#codds :nth-child(1){background:#1c9a5f}#o2,#codds :nth-child(2){background:#c2620c}#o3,#codds :nth-child(3){background:#c81e3a}
+.odds div{display:grid;place-items:center;white-space:nowrap;overflow:hidden;transition:flex-basis .2s;flex:0 0 auto}#o1,#codds :nth-child(1),#bOdds :nth-child(1){background:#1c9a5f}#o2,#codds :nth-child(2),#bOdds :nth-child(2){background:#c2620c}#o3,#codds :nth-child(3),#bOdds :nth-child(3){background:#c81e3a}
 #tray{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 #tray button{position:relative;min-height:0;height:clamp(46px,8.2vh,62px);padding:0;border-width:3px;border-radius:12px;box-shadow:none;background:#f3dcc0;overflow:hidden}
 #tray button:active{transform:none;box-shadow:none}#tray canvas{width:100%;height:100%}#tray i{position:absolute;right:4px;bottom:1px;font-style:normal;font-size:17px;line-height:1.1;-webkit-text-stroke:4px #fff;paint-order:stroke fill}
@@ -69,7 +69,7 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 #hams{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}#hams button{min-height:0;padding:2px 0 4px;font-size:13px;line-height:1.2;border-width:3px;border-radius:12px;box-shadow:none;background:#ffe9b8}#hams .on{background:var(--y)}#hams canvas{width:100%;height:42px}
 @media(max-height:720px){.code{font-size:34px}#forge{gap:6px}#work{gap:6px!important}#tray button{height:44px}#hit,#sub{min-height:54px}.odds{height:28px}}
 [data-s=forge] #toast{top:98px;font-size:16px;padding:8px 14px;width:max-content}
-#modes button:nth-child(7){grid-column:1/-1;background:#bfeee4}#modes button.on:nth-child(7){background:var(--y)}
+#modes{grid-template-columns:repeat(6,minmax(0,1fr))}#modes button{grid-column:span 2;padding:0}#modes button:nth-child(n+7){grid-column:span 3;background:#bfeee4}#modes button:nth-child(8){background:#ffc9b8}#modes button.on:nth-child(n+7){background:var(--y)}
 .coin{display:inline-flex;align-items:center;gap:3px}.coin::before{content:"";width:.85em;height:.85em;border-radius:50%;background:var(--y);border:2.5px solid var(--ink);flex:none}
 #coop{gap:6px}#cTop{text-align:center;color:#fff;line-height:1.15;font-size:20px;align-self:center}#cTop small{font-size:15px}#cHeart{color:#ff6b7a;letter-spacing:1px}#cTop .coin{color:var(--y)}
 #orders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.od{position:relative;min-height:98px;border:3.5px solid var(--ink);border-radius:14px;background:var(--w);box-shadow:none;padding:3px 5px 5px;display:grid;justify-items:center;align-content:space-between;font-size:16px;line-height:1.15}.od canvas{width:100%;height:42px}.od .bar{width:100%;height:12px;margin:2px 0 0;border-width:2.5px}.od.ok{background:#b9f3cd}.od.bad{background:#ffd0c9}.od.bad .bar i{background:var(--r)}.od.no{place-items:center;align-content:center;background:rgba(255,255,255,.16);border-style:dashed;color:#fff}.od em{position:absolute;left:-3px;top:-6px;font-style:normal;font-size:13px;background:var(--r);color:#fff;border:2.5px solid var(--ink);border-radius:8px;padding:0 5px}
@@ -93,6 +93,14 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 .fr{border:3px solid var(--ink);border-radius:14px;padding:6px 8px;background:#fff;display:grid;grid-template-columns:46px 1fr auto;gap:8px;align-items:center;font-size:16px;line-height:1.25}.fr.off{background:#efe7e0}.fr.me{background:#fff0b8}.fr>canvas{width:46px;height:46px}.fr small{display:block;font-size:13px}.fr .bt{display:flex;gap:5px}.fr .bt button{min-height:44px;padding:0 9px;font-size:15px;border-width:2.5px;box-shadow:none}.fr .nm{background:none;border:0;box-shadow:none;padding:0;text-align:left;min-height:44px;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.fr .more{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr) auto;gap:6px;align-items:center}.fr .more canvas{width:100%;height:50px;background:#d9f4ff;border:2px solid var(--ink);border-radius:9px}.fr .more button{min-height:44px;font-size:14px;padding:0 8px;border-width:2.5px;box-shadow:none}.fr .more p{margin:0;grid-column:1/-1;font-size:14px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#1f9c55;margin-right:4px}
 #invite{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9;width:min(420px,94vw);background:var(--w);border:4px solid var(--ink);border-radius:18px;padding:9px 12px;display:flex;gap:8px;align-items:center;font-size:17px}#invite span{flex:1}#invite button{min-height:44px;padding:0 12px;font-size:16px;border-width:3px;box-shadow:none}
 #onPals{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#onPals small{width:100%;font-size:14px;text-align:center}#onPals button{display:flex;align-items:center;gap:5px;min-height:44px;padding:0 10px 0 5px;font-size:15px;border-width:2.5px;box-shadow:none;background:#ffd9ec}#onPals .ok{background:#b9f3cd}#onPals canvas{width:32px;height:32px}
+#bTop{align-self:center;text-align:center;color:#fff;line-height:1}#bRound{font-size:15px}#bClock{font-size:30px;line-height:1;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}#bClock.hot{color:#ff6b4a}
+#bRow{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}.bp{position:relative;display:grid;grid-template-columns:36px 1fr;gap:4px;align-items:center;background:var(--w);border:3px solid var(--ink);border-radius:13px;padding:2px 4px 2px 2px;line-height:1.1;font-size:14px}.bp canvas{width:36px;height:42px}.bp span,.bp small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bp b{font-weight:400;font-size:17px;color:#b3200f}.bp small{font-size:12px}.bp>i{position:absolute;left:-4px;top:-6px;min-width:19px;height:19px;line-height:15px;text-align:center;font-style:normal;font-size:12px;background:var(--ink);color:#fff;border-radius:10px;border:2px solid var(--ink)}.bp.me span{color:#157a49}.bp.on{background:var(--y);outline:3px solid #fff}.bp.nx{background:#ffe9b8}.bp.off{background:#a79fa9}
+#bStage{position:relative}#bSay{position:absolute;left:0;top:2px;min-height:44px;font-size:16px;padding:0 10px;border-width:3px;box-shadow:none}#bSays{position:absolute;left:0;top:50px;display:grid;grid-template-columns:1fr 1fr;gap:5px;z-index:2}#bSays button{min-height:46px;font-size:17px;border-width:3px;box-shadow:none}
+#bWork{display:grid;gap:8px}#bProps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#bProps button{min-height:50px;padding:0 4px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:17px;border-width:3px;border-radius:13px;box-shadow:none;background:#e6dcff}#bProps canvas{width:32px;height:32px;flex:none}#bProps .arm{background:var(--y);opacity:1;filter:none}#bProps .used{opacity:.3}#bHit{min-height:66px;font-size:26px}#bHit.go{animation:bgo .5s infinite alternate}@keyframes bgo{to{background:#ff6a2c}}
+#bEnd{position:fixed;inset:0;background:rgba(43,26,46,.7);display:grid;place-items:center;padding:14px;z-index:5}#bEnd .panel{width:min(400px,100%);max-height:100%;overflow:auto;gap:10px}#bEnd h2{text-align:center;font-size:30px}#bOt{text-align:center}#bList{display:grid;gap:6px}.bl{display:grid;grid-template-columns:26px 42px 1fr auto;gap:8px;align-items:center;border:3px solid var(--ink);border-radius:13px;background:#fff;padding:2px 12px 2px 8px;font-size:18px}.bl canvas{width:42px;height:42px}.bl i{font-style:normal;text-align:center}.bl b{font-weight:400;font-size:20px;color:#b3200f}.bl.win{background:var(--y)}
+@media(min-width:800px) and (min-height:640px){#bomb{width:min(760px,96vw)!important;max-width:none}#bRow{grid-template-columns:repeat(var(--m),minmax(0,1fr))}}
+@media(max-height:610px){#bomb{gap:5px}#bWork{gap:5px}.bp canvas{height:36px}#bProps button{min-height:44px}#bHit{min-height:56px}}
+@media(prefers-reduced-motion:reduce){#bHit.go{animation:none}}
 #chips,#scrim,#turn{display:none}
 /* 手机：操作放到底部，菜单都从底下弹出来；电脑端不受影响 */
 @media(max-width:600px){
@@ -182,6 +190,14 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
   <div id="night" hidden><div class="panel" id="nightP"></div></div>
 </section>
 
+<section class="ui" id="bomb" hidden>
+  <div class="row"><button class="sq quit" aria-label="离开"></button><div id="bTop"><div id="bClock">3:00</div><small id="bRound"></small></div><button class="sq snd" aria-label="声音"></button></div>
+  <div id="bRow"></div>
+  <div class="gap" id="bStage"><button id="bSay">喊话</button><div id="bSays" hidden></div></div>
+  <div id="bWork"><div id="bOdds" class="odds"><div></div><div></div><div></div></div><div id="bProps"></div><button class="r" id="bHit">敲！</button></div>
+  <div id="bEnd" hidden><div class="panel"><h2 id="bWin"></h2><small id="bOt">积分相同，加时赛分出胜负</small><div id="bList"></div><div class="row"><button id="bBye">回主页</button><button class="r" id="bAgain">再来一局</button></div></div></div>
+</section>
+
 <section class="ui" id="duel" hidden>
   <div class="gap"></div>
   <div id="endBox" class="row" hidden><button id="bye">回主页</button><button class="r" id="again">再来一局</button></div>
@@ -189,11 +205,11 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 
 <div id="turn">把手机竖过来玩</div>
 <div id="help" hidden><div class="panel"><h2>怎么玩</h2>
-<p>选一个胚子敲“强化”，成功升1级，最高+15。你打造过的最强三件会摆进主页的展品栏，后来碎了也算。</p>
+<p>选一个胚子敲“强化”，成功升1级，最高+20。你打造过的最强三件会摆进主页的展品栏，后来碎了也算。</p>
 <p>失败时，要么退1级，要么胚子直接碎掉。等级越高越难成，也越容易碎。</p>
 <p>挑一件最满意的点“提交参赛”，提交后不能改。时间到会自动提交等级最高的一件。</p>
 <p>所有人亮兵器，等级最高者赢。同级时，剩余胚子多的赢，还一样就是平局。</p>
-<p>每局随机发3个道具，各用一次：</p><div id="prList"></div><p>每局有两次12秒的炉火事件，所有人同时受益。每次成功还有6%机会直接升2级。</p><p>房主开局前可以选模式：</p><div id="mdList"></div><p><b>合伙开店：</b>客人在前台下订单，点“打造”用1个胚子和1个铁矿做出装备，再强化到客人要的等级，点订单交货赚金币。+5以前每锤用1个铁矿，之后用1个魔晶。金币买材料，打烊后升级店铺。客人等太久会生气，口碑掉光就关门。朋友可以帮你鼓风，让你的成功率加15%。两个人在2秒内先后敲锤算合击，后敲的人成功率加12%。每3天有大委托，凑齐三件拿大赏金。小偷来了就连点他。同一位客人交满3单会变熟客，耐心更好还送礼。打烊后可以雇帮手，还能一起挖矿。</p><p>选了分工就能放技能，45秒一次。打烊时还能给明天选一个挑战。</p><p>一个人开店时，可以在打烊后的“团队”页雇最多3个店员。他们会自己接单、敲锤和交货，材料少了还会去买，每晚要付工钱，还能培训升级，等级没有上限。</p><p>打烊后还能买图纸学做新装备、借装备给冒险队去打怪、领养宠物、领店铺任务的奖励。</p><p>点“分工”选锤匠、附魔师、掌柜或后勤。和朋友一起敲会攒默契值，满了能开全员狂热；同一件装备由几个人接力敲，卖得更贵；两件同种装备能合体。点队友可以击掌、递装备、扔番茄。每4天妖王来攻店，一起攻击，它放大招时每个人都要防御。</p><p>不要的装备可以炼进镇店神器，全店一直受益。每5天有对手铁铺来比拼，当天收入达到目标就赢。店铺有20项升级、10套装修和8件家具，买得越多星级越高，每颗星收入再加4%。</p><p>订单上标着火、冰、雷的，要先花2个魔晶附魔。标着“修理”的客人会带来旧装备，点订单收下，敲到要求再还给他，敲碎要赔20金币。</p><p>售卖货架能挂3件装备，散客会按订单价七成买走。展示柜能摆3件，每1级让订单收入加1%，最多加40%。</p><p><b>好友：</b>在主页点“好友”，用玩家ID加好友。在线好友可以邀请进房、一起开店，每天还能互送礼包，开店时自动拆成铁矿和魔晶。</p><p>百炼塔是单人闯关，共20层，每逢5的倍数是失败必碎的险关。</p><p>冲到各等级的成功率：</p><div id="tab"></div>
+<p>每局随机发3个道具，各用一次：</p><div id="prList"></div><p>每局有两次12秒的炉火事件，所有人同时受益。每次成功还有6%机会直接升2级。</p><p>传炸弹：每回合随机排顺序，一人敲一锤再传给下一个。敲到+几就得几分，碎在谁手上，谁这回合的分全没了，其他人另加3分。3分钟后积分最高的赢，平分就打加时赛，加时赛里失败必碎，碎了就淘汰。幸运粉、免碎符、跳过，每局各用一次。</p><p>房主开局前可以选模式：</p><div id="mdList"></div><p><b>合伙开店：</b>客人在前台下订单，点“打造”用1个胚子和1个铁矿做出装备，再强化到客人要的等级，点订单交货赚金币。+5以前每锤用1个铁矿，之后用1个魔晶。金币买材料，打烊后升级店铺。客人等太久会生气，口碑掉光就关门。朋友可以帮你鼓风，让你的成功率加15%。两个人在2秒内先后敲锤算合击，后敲的人成功率加12%。每3天有大委托，凑齐三件拿大赏金。小偷来了就连点他。同一位客人交满3单会变熟客，耐心更好还送礼。打烊后可以雇帮手，还能一起挖矿。</p><p>选了分工就能放技能，45秒一次。打烊时还能给明天选一个挑战。</p><p>一个人开店时，可以在打烊后的“团队”页雇最多3个店员。他们会自己接单、敲锤和交货，材料少了还会去买，每晚要付工钱，还能培训升级，等级没有上限。</p><p>打烊后还能买图纸学做新装备、借装备给冒险队去打怪、领养宠物、领店铺任务的奖励。</p><p>点“分工”选锤匠、附魔师、掌柜或后勤。和朋友一起敲会攒默契值，满了能开全员狂热；同一件装备由几个人接力敲，卖得更贵；两件同种装备能合体。点队友可以击掌、递装备、扔番茄。每4天妖王来攻店，一起攻击，它放大招时每个人都要防御。</p><p>不要的装备可以炼进镇店神器，全店一直受益。每5天有对手铁铺来比拼，当天收入达到目标就赢。店铺有20项升级、10套装修和8件家具，买得越多星级越高，每颗星收入再加4%。</p><p>订单上标着火、冰、雷的，要先花2个魔晶附魔。标着“修理”的客人会带来旧装备，点订单收下，敲到要求再还给他，敲碎要赔20金币。</p><p>售卖货架能挂3件装备，散客会按订单价七成买走。展示柜能摆3件，每1级让订单收入加1%，最多加40%。</p><p><b>好友：</b>在主页点“好友”，用玩家ID加好友。在线好友可以邀请进房、一起开店，每天还能互送礼包，开店时自动拆成铁矿和魔晶。</p><p>百炼塔是单人闯关，共20层，每逢5的倍数是失败必碎的险关。</p><p>冲到各等级的成功率：</p><div id="tab"></div>
 <button class="y" id="hOk">知道了</button></div></div>
 <div id="acct" hidden><div class="panel" role="dialog" aria-labelledby="acT"><div class="row"><h2 id="acT">登录账号</h2><button class="sq" id="acX" aria-label="关闭">×</button></div>
 <form id="acIn"><input id="acName" maxlength="12" autocomplete="username" autocapitalize="off" aria-label="账号名字" placeholder="名字，2到12个字"><input id="acPass" type="password" maxlength="72" autocomplete="current-password" aria-label="密码" placeholder="密码，至少8位">
@@ -210,5 +226,5 @@ input{width:100%;height:46px;border:3.5px solid var(--ink);border-radius:14px;pa
 <div id="frSort"></div><div id="frList"></div><p id="frMsg" role="status"></p></div></div>
 <div id="invite" hidden><span id="ivT"></span><button class="y" id="ivYes">加入</button><button id="ivNo">不了</button></div>
 <div id="toast" role="status" hidden></div>
-<script src="js/art.js?v=1231182357"></script><script src="js/sfx.js?v=1231182357"></script><script src="js/config.js?v=1231182357"></script><script src="js/mqtt.min.js?v=1231182357"></script><script src="js/online.js?v=1231182357"></script><script src="js/save.js?v=1231182357"></script><script src="js/net.js?v=1231182357"></script><script src="js/shop.js?v=1231182357"></script><script src="js/game.js?v=1231182357"></script><script src="js/coop.js?v=1231182357"></script><script src="js/account.js?v=1231182357"></script><script src="js/friends.js?v=1231182357"></script>
+<script src="js/art.js?v=1231192322"></script><script src="js/sfx.js?v=1231192322"></script><script src="js/config.js?v=1231192322"></script><script src="js/mqtt.min.js?v=1231192322"></script><script src="js/online.js?v=1231192322"></script><script src="js/save.js?v=1231192322"></script><script src="js/net.js?v=1231192322"></script><script src="js/shop.js?v=1231192322"></script><script src="js/game.js?v=1231192322"></script><script src="js/coop.js?v=1231192322"></script><script src="js/bomb.js?v=1231192322"></script><script src="js/account.js?v=1231192322"></script><script src="js/friends.js?v=1231192322"></script>
 </body></html>

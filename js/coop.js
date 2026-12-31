@@ -78,7 +78,7 @@ function coopDom() {
   $('catch').hidden = !S.th; if (S.th) setText('catch', `${S.th.k ? '泼水' : '抓！'}${S.th.hp}`);
   const buff = [S.guard && `护符${S.guard}`, S.luck && `幸运${S.luck}锤`].filter(Boolean).join(' '); setText('cBuff', buff);
   if (menuId === -1 ? !m || hold || S.night : !S.shelf.some(i => i.id === menuId)) { menuId = 0; $('shMenu').hidden = true; }
-  const lv = hold ? hold.lv : m?.lv ?? 0, has = m || hold, full = lv >= 15, up = shopRate(S, lv, Net.me), br = Math.round((100 - up) * shopBreak(S, lv)), dn = 100 - up - br, cost = hitCost(lv), poor = has && S[cost] < 1 && !S.fev, foe = S.foe, gi = cost === 'ore' ? 1 : 2;
+  const lv = hold ? hold.lv : m?.lv ?? 0, has = m || hold, full = lv >= 20, up = shopRate(S, lv, Net.me), br = Math.round((100 - up) * shopBreak(S, lv)), dn = 100 - up - br, cost = hitCost(lv), poor = has && S[cost] < 1 && !S.fev, foe = S.foe, gi = cost === 'ore' ? 1 : 2;
   $('codds').style.visibility = has && !full && !foe ? '' : 'hidden';
   if (has) [[up, '成功'], [dn, '退级'], [br, '碎']].forEach(([v, n], i) => { const e = $('codds').children[i]; e.hidden = !v; e.style.flexGrow = Math.max(v, 16); e.style.flexBasis = '0'; if (e.textContent !== `${n}${v}%`) e.textContent = `${n}${v}%`; });
   setText('cHit', foe ? `攻击 ${foeDmg(S, m)}` : !has ? '先拿一件' : full ? '满级！'   : S.duo && S.duo.by !== Net.me && !poor ? '合击！快敲' : poor ? `买${GOODS[gi].n}` : `强化到+${lv + 1}`); $('cHit').disabled = foe ? !!hold : !m || !!hold || full || S.night || (poor && (S.gold < cost$(S, Net.me, gi) || con(S, 5)));
@@ -241,7 +241,7 @@ function give(id) {
   const r = S.items.filter(i => !i.by && !i.ord && i.t === o.t).sort((a, b) => fits(b, o) - fits(a, o) || b.lv - a.lv)[0]; if (!m || m.ord || m.t !== o.t) { if (r) { act('take', r.id); return toast(`拿起了${WNAME[o.t]}+${r.lv}`); } return toast(`客人要${WNAME[o.t]}+${o.lv}，先点“打造”`); } toast(`还差一点，要强化到+${o.lv}`);
 }
 function coopHit() {
-  const S = shop(), m = myItem(); if (S?.foe && C && !C.strike) { act('atk', 0); C.am = T; spark(seats()[0].x, seats()[0].y - 30, 4, '#ffb52e'); Sfx.play('hit'); return; } if (C && !C.strike && m && !S.night && !S.over && m.lv < 15 && !S.fev && S[hitCost(m.lv)] < 1) { act('buy', hitCost(m.lv) === 'ore' ? 1 : 2); Sfx.play('tap'); return; } if (!C || C.strike || !m || S.night || S.over || m.lv >= 15 || (S[hitCost(m.lv)] < 1 && !S.fev)) return;
+  const S = shop(), m = myItem(); if (S?.foe && C && !C.strike) { act('atk', 0); C.am = T; spark(seats()[0].x, seats()[0].y - 30, 4, '#ffb52e'); Sfx.play('hit'); return; } if (C && !C.strike && m && !S.night && !S.over && m.lv < 20 && !S.fev && S[hitCost(m.lv)] < 1) { act('buy', hitCost(m.lv) === 'ore' ? 1 : 2); Sfx.play('tap'); return; } if (!C || C.strike || !m || S.night || S.over || m.lv >= 20 || (S[hitCost(m.lv)] < 1 && !S.fev)) return;
   C.strike = { t: 0, id: m.id, ty: m.t, lv: m.lv, el: m.el, hold: m.lv >= 9 ? .5 : m.lv >= 6 ? .25 : 0, hit: false }; C.strike.seq = act('hit', m.id); coopDom();
 }
 function coopResolve(r) {
@@ -353,7 +353,7 @@ $('catch').onpointerdown = e => { e.preventDefault(); act('slap', 0); Sfx.play('
 $('els').replaceChildren(...[1, 2, 3].map(i => { const b = btn(ENCH[i][0], '', () => { $('els').hidden = true; if (shop().gem < enchCost(shop(), Net.me)) return toast(`附魔要${enchCost(shop(), Net.me)}个魔晶`); act('ench', i); }); b.style.background = ENCH[i][1]; return b; })); $('ench').onclick = () => $('els').hidden = !$('els').hidden;
 $('melt').onclick = () => {   // 熔成铁矿，或者献给镇店神器
   const m = myItem(), S = shop(), M = $('shMenu'); if (!m) return; if (menuId === -1) { menuId = 0; M.hidden = true; return; } menuId = -1; M.hidden = false; const go = k => () => { menuId = 0; M.hidden = true; act(k, m.id); }, x = m.lv ** 2 + (m.el ? 5 : 0), b = btn(`炼进神器（经验+${x}）`, 'y', go('art')); b.disabled = m.lv < 1 || S.art[0] >= ART_MAX;
-  const bb = mateFor(S, m), mg = btn(bb ? `合体成+${mergeTo(m, bb)}（${MERGE}魔晶）` : '合体：缺另一件', 'y mg', go('merge')); mg.disabled = !bb || S.gem < MERGE || m.lv >= 15;
+  const bb = mateFor(S, m), mg = btn(bb ? `合体成+${mergeTo(m, bb)}（${MERGE}魔晶）` : '合体：缺另一件', 'y mg', go('merge')); mg.disabled = !bb || S.gem < MERGE || m.lv >= 20;
   M.replaceChildren(tag('p', `${WNAME[m.t]}+${m.lv}怎么处理？神器${S.art[0]}级，经验${S.art[1]}/${artNeed(S.art[0])}`), b, btn('换3铁矿', '', go('melt')), mg, tag('small', '合体：两件同种装备，等级差不超过1，必定升1级；两个人各做的升2级。'));
 };
 const goodsIcons = () => GOODS.forEach((g, i) => icon($('goods').children[i].firstChild, (q, w, h) => { q.translate(w / 2, h / 2); q.scale(w / 34, w / 34); if (i === 0) { box(q, '#b9b2ad', 2.6, -13, -6, 26, 12, 4); box(q, '#e6dfda', 0, -9, -3, 14, 3, 1); } else if (i === 1) { poly(q, '#7d8eab', 2.6, [[-13, 6], [-8, -7], [3, -11], [12, -2], [10, 9], [-6, 11]]); poly(q, '#c3cfdf', 0, [[-7, -3], [1, -8], [3, -2], [-4, 2]]); } else drawProp(q, 2); }));
