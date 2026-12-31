@@ -2,14 +2,15 @@
 const FACE_BG = ['#ffb52e', '#ff7a6b', '#7ed9c4', '#8fc7ff', '#c9a6ff', '#ffb3dc', '#b8e07a', '#6b6f8f'], FACE_FR = [['素', '#2b1a2e'], ['铜', '#c97b3c'], ['银', '#aebccb'], ['金', '#ffcf3f'], ['紫', '#a04bff']];
 const okFace = f => /^(p:[0-5]:[0-7]:[0-4]|i:[0-4]:data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*)$/.test(f || '') && f.length <= 14000;
 const imgs = new Map();
-function drawFace(cn, face, name) {   // 圆形头像；图片没下载好时先画默认的
+function drawFace(cn, face, name, ring) {   // 圆形头像；图片没下载好时先画默认的
   let h = 0; for (const ch of String(name)) h = (h * 31 + ch.codePointAt(0)) >>> 0; if (!okFace(face)) face = `p:${h % 6}:${(h >>> 4) % 8}:0`;
   const pic = face[0] === 'i', [, a, b, d] = face.split(':'), fr = FACE_FR[pic ? a : d] || FACE_FR[0]; let im = null;
-  if (pic) { const src = face.slice(4); im = imgs.get(src); if (!im) { if (imgs.size > 90) imgs.clear(); im = new Image(); imgs.set(src, im); im.src = src; } if (!im.complete) im.addEventListener('load', () => cn.isConnected && drawFace(cn, face, name), { once: true }); }
+  if (pic) { const src = face.slice(4); im = imgs.get(src); if (!im) { if (imgs.size > 90) imgs.clear(); im = new Image(); imgs.set(src, im); im.src = src; } if (!im.complete) im.addEventListener('load', () => cn.isConnected && drawFace(cn, face, name, ring), { once: true }); }
   icon(cn, (q, w, H) => {
-    const R = Math.min(w, H) / 2, x = w / 2, y = H / 2; q.save(); q.beginPath(); q.arc(x, y, R - 1, 0, TAU); q.clip(); q.fillStyle = pic ? '#eee' : FACE_BG[b]; q.fillRect(0, 0, w, H);
+    const R = Math.min(w, H) / 2 * (ring ? .76 : 1), x = w / 2, y = H / 2; q.save(); q.beginPath(); q.arc(x, y, R - 1, 0, TAU); q.clip(); q.fillStyle = pic ? '#eee' : FACE_BG[b]; q.fillRect(0, 0, w, H);
     if (pic) { if (im.naturalWidth) q.drawImage(im, x - R, y - R, R * 2, R * 2); } else { q.translate(x, y + R * .12); q.scale(R / 58, R / 58); drawHead(q, +a, 'ok'); } q.restore();
     const t = Math.max(3, R * .13); for (const [c1, k] of [[INK, t + 2], [fr[1], t]]) { q.strokeStyle = c1; q.lineWidth = k; q.beginPath(); q.arc(x, y, R - k / 2 - (c1 === INK ? 0 : 1), 0, TAU); q.stroke(); }
+    if (ring) { q.translate(x, y); q.scale(R / 35, R / 35); drawRing(q, ring, 0, 0, 35); }
   });
 }
 const Pals = {
@@ -23,7 +24,7 @@ const Pals = {
       this.d = { ...this.d, ...r }; if (r.gifts > Profile.v.giftIn) { const n = r.gifts - Profile.v.giftIn; Profile.set({ giftIn: r.gifts }); toast(`收到${n}个好友礼包，开店时自动拆开`); }
       if (r.list && r.list.length > Profile.v.pals) { Profile.set({ pals: r.list.length }); }
       if (r.fv !== +Cloud.get('fv')) this.face(Cloud.name, r.fv); const iv = r.inv?.[0]; if (iv && /^\d{4}$/.test(iv.code) && iv.code !== this.room()) this.asked(iv);
-      const n = r.asks?.length || 0; $('frN').hidden = !n; setText('frN', String(n)); waitPals(); if (full) { palsUI(); for (const f of r.list) if (f.fv && this.faces.get(f.name)?.fv !== f.fv) this.face(f.name, f.fv); }
+      const n = r.asks?.length || 0; $('frN').hidden = !n; setText('frN', String(n)); waitPals(); homeDot(); if (full) { palsUI(); for (const f of r.list) if (f.fv && this.faces.get(f.name)?.fv !== f.fv) this.face(f.name, f.fv); }
     } catch (e) { if (/http 404/.test(e.message)) this.gone = true; if (full) setText('frMsg', this.gone ? '好友服务还没装好：要在 Supabase 再运行一次 setup.sql' : '连不上服务器，稍后自动重试'); }
   },
   async face(name, fv) {
@@ -46,23 +47,24 @@ async function askPlay(name) {   // 已经在房间里就直接邀请；在主�
   if (await Pals.act('invite', name, code)) { $('frd').hidden = true; toast(`已邀请${name}`); }
 }
 const lvOf = p => 1 + Math.floor(Math.sqrt((p.hits + p.games * 10 + p.wins * 30 + p.quests * 40 + p.tower * 20 + p.orders * 5 + p.shop * 15) / 40));
-const RANKS = [['等级', p => lvOf(p), v => v + '级'], ['最高强化', p => p.best, v => '+' + v], ['开店天数', p => p.shop, v => v + '天'], ['百炼塔', p => p.tower, v => v + '层'], ['胜场', p => p.wins, v => v + '局'], ['获赞', p => p.likes, v => v + '个']];
+const RANKS = [['段位', p => p.sea === seaNo() ? p.rp : 0, v => `${TIERS[tierAt(v)][0]}${v}`], ['等级', p => lvOf(p), v => v + '级'], ['最高强化', p => p.best, v => '+' + v], ['开店天数', p => p.shop, v => v + '天'], ['百炼塔', p => p.tower, v => v + '层'], ['胜场', p => p.wins, v => v + '局'], ['获赞', p => p.likes, v => v + '个']];
 function palsUI() {
   if ($('frd').hidden) return; const d = Pals.d, box = $('frList'), top = box.scrollTop; [...$('frTabs').children].forEach((b, i) => { b.className = i === Pals.tab ? 'on' : ''; }); $('frAdd').hidden = Pals.tab > 0; $('frSort').replaceChildren(...(Pals.tab === 1 ? RANKS.map((x, i) => btn(x[0], i === Pals.sort ? 'on' : '', () => { Pals.sort = i; palsUI(); })) : []));
-  if (!d?.list) return box.replaceChildren(tag('p', '正在读取…')); const draw = [], face = (name, f) => { const k = document.createElement('canvas'); draw.push(() => drawFace(k, f, name)); return k; };
+  if (Pals.tab === 3) return guildUI(box);
+  if (!d?.list) return box.replaceChildren(tag('p', '正在读取…')); const draw = [], face = (name, f, ring) => { const k = document.createElement('canvas'); draw.push(() => drawFace(k, f, name, ring)); return k; };
   const pals = d.list.map(f => ({ ...f, name: String(f.name).slice(0, 12), p: Profile.tidy(f.p || {}), g: Gallery.tidy(f.g || {}) })), out = [];
   if (Pals.tab === 2) {
     for (const m of mates$()) { const e = tag('div', null, 'fr'), f = pals.find(x => x.name === m.n), n = line(m.n, 12), t = tag('div', n), bt = tag('div', null, 'bt'), sent = d.sent?.includes(m.n); t.append(tag('small', `一起玩过${num(m.c)}局`)); const b = f ? btn('看主页', '', () => palHome(m.n)) : btn(sent ? '已申请' : '加好友', 'y', () => Pals.act('add', m.n)); b.disabled = !f && sent; bt.append(b); e.append(face(n, Pals.faces.get(m.n)?.face), t, bt); out.push(e); }
     if (!out.length) out.push(tag('p', '和登录过的玩家一起打完一局，就会出现在这里，方便加好友。'));
   } else if (Pals.tab) {
     const R = RANKS[Pals.sort], all = [...pals, { name: Cloud.name, p: Profile.v, me: 1 }].sort((a, b) => R[1](b.p) - R[1](a.p));
-    all.forEach((f, i) => { const e = btn(null, 'fr' + (f.me ? ' me' : ''), () => f.me ? myHome() : palHome(f.name)), t = tag('div', `${1 + all.findIndex(x => R[1](x.p) === R[1](f.p))}. ${f.name}`); e.append(face(f.name, f.me ? Cloud.get('face') : Pals.faces.get(f.name)?.face), t, tag('b', R[2](R[1](f.p)))); out.push(e); }); if (!pals.length) out.push(tag('p', '加了好友就能一起排名。'));
+    all.forEach((f, i) => { const e = btn(null, 'fr' + (f.me ? ' me' : ''), () => f.me ? myHome() : palHome(f.name)), t = tag('div', `${1 + all.findIndex(x => R[1](x.p) === R[1](f.p))}. ${f.name}`); e.append(face(f.name, f.me ? Cloud.get('face') : Pals.faces.get(f.name)?.face, f.p.lk[1]), t, tag('b', R[2](R[1](f.p)))); out.push(e); }); if (!pals.length) out.push(tag('p', '加了好友就能一起排名。'));
   } else {
     for (const n of d.asks || []) { const e = tag('div', null, 'fr me'), bt = tag('div', null, 'bt'), t = tag('div', n); t.append(tag('small', '想加你为好友')); bt.append(btn('同意', 'y', () => Pals.act('yes', n)), btn('拒绝', '', () => Pals.act('del', n))); e.append(face(n), t, bt); out.push(e); }
     for (const f of pals.sort((a, b) => b.on - a.on || b.bond - a.bond)) {
       const e = tag('div', null, 'fr' + (f.on ? '' : ' off')), nm = btn(null, 'nm', () => palHome(f.name)), bt = tag('div', null, 'bt'), room = /^\d{4}$/.test(f.room) ? f.room : '', here = room && room === Pals.room();
       const st = tag('small', f.on ? here ? '和你在一起' : room ? `在房间${room}` : '在线' : f.ago == null ? '还没上线过' : f.ago < 60 ? `${Math.max(1, f.ago)}分钟前` : f.ago < 1440 ? `${Math.floor(f.ago / 60)}小时前` : `${Math.floor(f.ago / 1440)}天前`); if (f.on) st.prepend(tag('span', null, 'dot')); nm.append(tag('span', f.name), st); nm.setAttribute('aria-label', `看${f.name}的主页`); if (f.p.sig) nm.append(tag('small', f.p.sig, 'sg'));
-      if (f.on && !here) bt.append(room && !Pals.room() ? btn('加入', 't', () => goRoom(room)) : btn(Pals.room() ? '邀请' : '一起玩', 't', () => askPlay(f.name))); const g = btn(f.gave ? '已送' : '送礼', 'y', () => Pals.act('gift', f.name)); g.disabled = !!f.gave; bt.append(g); e.append(face(f.name, Pals.faces.get(f.name)?.face), nm, bt);
+      if (f.on && !here) bt.append(room && !Pals.room() ? btn('加入', 't', () => goRoom(room)) : btn(Pals.room() ? '邀请' : '一起玩', 't', () => askPlay(f.name))); const g = btn(f.gave ? '已送' : '送礼', 'y', () => Pals.act('gift', f.name)); g.disabled = !!f.gave; bt.append(g); e.append(face(f.name, Pals.faces.get(f.name)?.face, f.p.lk[1]), nm, bt);
       out.push(e);
     }
     for (const n of d.sent || []) { const e = tag('div', null, 'fr off'), t = tag('div', n), bt = tag('div', null, 'bt'); t.append(tag('small', '等对方同意')); bt.append(btn('撤回', '', () => Pals.act('del', n))); e.append(face(n), t, bt); out.push(e); }

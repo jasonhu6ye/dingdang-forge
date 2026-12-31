@@ -70,7 +70,7 @@ function weekGo(p, n, add) {   // 周任务进度，完成就发币
   WEEK.forEach((x, i) => { if (old[i] < x[1] && n.wq[i] >= x[1]) { n.bonus += WEEK_PAY; news.push(`周任务完成：${x[0]}，+${WEEK_PAY}币`); } });
   if (news.length && WEEK.every((x, i) => n.wq[i] >= x[1])) { n.bonus += WEEK_ALL; news.push(`这周任务全清，再送${WEEK_ALL}币`); } return news;
 }
-function planGo(p, n, add, o) {   // 打完一局或敲完一锤，推进周任务、段位、节日
+function planGo(p, n, add, o) { guildHit(add.hits);   // 打完一局或敲完一锤，推进周任务、段位、节日
   const news = weekGo(p, n, [add.hits || 0, add.games || 0, add.wins || 0, o.lv >= 10 && p.day ? 1 : 0, add.orders || 0, 0]), R = o.r, me = R?.find(x => x[3]);
   if (me && R.length > 1) {
     const a = tierAt(n.rp), v = rankGain(n.rp, me[2], R.length, o.bots || 0), b = tierAt(v), d = v - n.rp; n.rp = v; n.rt = Date.now(); n.sea = n.sea || seaNo(); n.rh = Math.max(n.rh, b); news.unshift(b > a ? `升段了！现在是${TIERS[b][0]}` : `段位分${d < 0 ? '' : '+'}${d}，${TIERS[b][0]}${v}分`);

@@ -30,7 +30,7 @@ const Cloud = {
   },
   later(ms = 3000) { if (this.token && !this.timer) this.timer = setTimeout(() => this.sync(), ms); },
   begin(r) { this.name = r.name; if (r.token) { this.token = r.token; this.keep('token', r.token); } this.keep('owner', r.name); this.rev = r.rev; this.sent = ''; this.take(r.data); return this.sync(); },
-  wipe() { for (const k in this.stores) { const s = this.stores[k]; s.v = s.tidy({}); this.keep(k); s.onChange?.(); } this.keep('wins'); this.keep('games'); this.keep('face'); this.keep('fv'); Pals.d = null; Pals.faces.clear(); $('frN').hidden = true; },
+  wipe() { for (const k in this.stores) { const s = this.stores[k]; s.v = s.tidy({}); this.keep(k); s.onChange?.(); } this.keep('wins'); this.keep('games'); this.keep('face'); this.keep('fv'); Pals.d = null; Pals.faces.clear(); GD.d = null; GD.at = 0; GD.msg = ''; NT.name = ''; save('gq', 0); $('homeN').hidden = true; $('frN').hidden = true; },
   async init() {
     for (const k in this.stores) this.stores[k].hook = () => this.later();
     if (!this.cfg) return acctUI(); $('acName').value = this.get('owner'); this.name = this.get('owner'); this.token = this.get('token'); acctUI(); if (!this.token) return;
@@ -62,7 +62,7 @@ function acctIn(kind) {
   if (other && acctSure !== name) { acctSure = name; return acctMsg(`本机还留着“${own}”的进度，换账号会清掉没上传的部分。再点一次确定`); }
   acctDo(async () => {
     const r = await Cloud.call(kind, { p_name: name, p_pass: pass }); if (r.err) return ACCT_ERR[r.err] || '没成功，稍后再试';
-    if (other) Cloud.wipe(); $('acPass').value = ''; acctSure = ''; await Cloud.begin(r); Pals.start(); return kind === 'register' ? other ? '注册好了，从头开始' : '注册好了，本机进度已带进账号' : '登录成功，进度已合并';
+    if (other) Cloud.wipe(); $('acPass').value = ''; acctSure = ''; await Cloud.begin(r); Pals.start(); if (kind === 'register') await newCode(pass).catch(() => {}); return kind === 'register' ? other ? '注册好了，从头开始' : '注册好了，本机进度已带进账号' : '登录成功，进度已合并';
   });
 }
 $('acBtn').onclick = () => { acctMsg(''); delAsk = false; if (Cloud.token) Cloud.sync(); else if (!$('acName').value) $('acName').value = Cloud.get('owner'); $('acct').hidden = false; acctUI(); };
