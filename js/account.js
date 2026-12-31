@@ -33,7 +33,7 @@ const Cloud = {
   wipe() { for (const k in this.stores) { const s = this.stores[k]; s.v = s.tidy({}); this.keep(k); s.onChange?.(); } this.keep('wins'); this.keep('games'); },
   async init() {
     for (const k in this.stores) this.stores[k].hook = () => this.later();
-    if (!this.cfg) return acctUI(); this.name = this.get('owner'); this.token = this.get('token'); acctUI(); if (!this.token) return;
+    if (!this.cfg) return acctUI(); $('acName').value = this.get('owner'); this.name = this.get('owner'); this.token = this.get('token'); acctUI(); if (!this.token) return;
     addEventListener('online', () => this.sync()); document.addEventListener('visibilitychange', () => { if (document.hidden && this.timer) this.sync(); });
     this.load();
   },
@@ -44,14 +44,17 @@ const Cloud = {
   }
 };
 const ACCT_ERR = { name: '名字要2到12个字，只能用汉字、字母、数字和下划线', pass: '密码至少8位，也不能太长', taken: '这个名字有人用了，换一个', wrong: '名字或密码不对', locked: '错太多次了，5分钟后再试', busy: '现在注册的人太多，过一会再试', auth: '登录过期了，请重新登录' };
+// 没登录的设备先登录或注册才能玩；只有服务器连不上时才允许先跳过，免得谁都进不来
+let gateOff = false; const gated = () => !!Cloud.cfg && !Cloud.token && !gateOff;
 let acctBusy = false, acctSure = '', delAsk = false;
 function acctUI() {
   const on = !!Cloud.token; $('acBtn').hidden = !Cloud.cfg; if (!Cloud.cfg) return;
-  setText('acBtn', on ? Cloud.name : '登录存进度'); setText('acT', on ? Cloud.name : '登录账号'); $('acIn').hidden = on; $('acOut').hidden = !on; $('acName').hidden = on;
+  if (gated()) $('acct').hidden = false; $('acX').hidden = gated(); if (on) $('acSkip').hidden = true;
+  setText('acBtn', on ? Cloud.name : '登录存进度'); setText('acT', on ? Cloud.name : gated() ? '先登录或注册' : '登录账号'); $('acIn').hidden = on; $('acOut').hidden = !on; $('acName').hidden = on;
   setText('acState', on ? Cloud.state : ''); $('acDelBox').hidden = !delAsk; for (const b of $('acct').querySelectorAll('button:not(#acX)')) b.disabled = acctBusy;
 }
 const acctMsg = s => setText('acMsg', s);
-async function acctDo(f) { if (acctBusy) return; acctBusy = true; acctMsg('请稍等…'); acctUI(); try { acctMsg(await f() || ''); } catch (e) { acctMsg(/http 404/.test(e.message) ? '账号服务还没装好：要先在 Supabase 运行 setup.sql' : /http 40[13]/.test(e.message) ? '账号服务的密钥不对' : '连不上服务器，稍后再试'); } acctBusy = false; acctUI(); }
+async function acctDo(f) { const was = gated(); if (acctBusy) return; acctBusy = true; acctMsg('请稍等…'); acctUI(); try { acctMsg(await f() || ''); } catch (e) { if (was) $('acSkip').hidden = false; acctMsg(/http 404/.test(e.message) ? '账号服务还没装好：要先在 Supabase 运行 setup.sql' : /http 40[13]/.test(e.message) ? '账号服务的密钥不对' : '连不上服务器，稍后再试'); } acctBusy = false; if (was && Cloud.token) { $('acct').hidden = true; toast($('acMsg').textContent); } acctUI(); }
 function acctIn(kind) {
   const name = $('acName').value.trim(), pass = $('acPass').value;
   if (!/^[\u4e00-\u9fa5A-Za-z0-9_]{2,12}$/.test(name)) return acctMsg(ACCT_ERR.name); if (pass.length < 8 || new Blob([pass]).size > 72) return acctMsg(ACCT_ERR.pass);
@@ -63,6 +66,7 @@ function acctIn(kind) {
   });
 }
 $('acBtn').onclick = () => { acctMsg(''); delAsk = false; if (Cloud.token) Cloud.sync(); else if (!$('acName').value) $('acName').value = Cloud.get('owner'); $('acct').hidden = false; acctUI(); };
+$('acSkip').onclick = () => { gateOff = true; $('acSkip').hidden = true; $('acct').hidden = true; acctUI(); };
 $('acX').onclick = () => { $('acct').hidden = true; };
 $('acIn').onsubmit = e => { e.preventDefault(); acctIn('login'); }; $('acReg').onclick = () => acctIn('register');
 $('acSync').onclick = () => acctDo(async () => { await Cloud.sync(); });
