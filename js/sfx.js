@@ -34,6 +34,8 @@ const Sfx = (() => {
 
 
 
+    eat: () => [784, 1047, 1319].forEach((f, i) => tone(f, .12, 'triangle', .25, f, ac.currentTime + i * .07)),
+    hurt: () => { tone(420, .2, 'sawtooth', .2, 120); noise(.12, 900, .5); },
     ko: () => { tone(700, .5, 'square', .22, 70); noise(.3, 500, .6); },
 
     go: () => [392, 523, 784].forEach((f, i) => tone(f, .16, 'square', .16, f, ac.currentTime + i * .1)),

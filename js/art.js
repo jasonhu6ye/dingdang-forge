@@ -23,7 +23,7 @@ const ELEMS = [
   { n: '神器', c: '#ff6b4a', d: '#d11f3a', glow: '#ffb03a' }
 ];
 const tierOf = lv => lv < 1 ? 0 : Math.min(5, 1 + Math.floor((lv - 1) / 3));
-const WNAME = ['大剑', '巨锤', '长枪', '双刀', '神弩', '铁锅'];
+const WNAME = ['大剑', '巨锤', '长枪', '双刀', '神弩', '铁锅', '头盔', '铠甲', '战靴'];   // 后三种是防具，只在合伙开店里出现
 
 function shape(c, fill, lw, path) {
   c.beginPath(); path(c);
@@ -81,7 +81,18 @@ function flame(c, x, y, s, t) {
 }
 
 /* ---------- 武器：握柄在原点，朝 +x ---------- */
+function drawArmor(c, i, el, heat = 0) {
+  const E = ELEMS[el] || ELEMS[0], col = heat ? `color-mix(in srgb, #ff7a2c ${Math.round(heat * 100)}%, ${E.c})` : E.c;
+  if (i === 0) {
+    poly(c, '#e8372c', 4, [[-6, -26], [0, -46], [8, -26]]); shape(c, col, 5, k => { k.moveTo(-34, 16); k.bezierCurveTo(-38, -42, 38, -42, 34, 16); k.closePath(); }); box(c, INK, 0, -20, -4, 40, 9, 4); box(c, E.d, 4, -38, 8, 76, 14, 7);
+  } else if (i === 1) {
+    shape(c, col, 5, k => { k.moveTo(-34, -28); k.quadraticCurveTo(0, -10, 34, -28); k.lineTo(28, 26); k.quadraticCurveTo(0, 40, -28, 26); k.closePath(); }); ell(c, '#ffcf3f', 4, 0, 2, 11, 11); for (const s of [-1, 1]) ell(c, E.d, 4, s * 34, -24, 13, 11);
+  } else for (const x of [-38, 4]) {
+    shape(c, col, 5, k => { k.moveTo(x, -26); k.lineTo(x + 20, -26); k.lineTo(x + 21, 4); k.quadraticCurveTo(x + 38, 8, x + 35, 24); k.lineTo(x, 24); k.closePath(); }); box(c, '#ffcf3f', 3.5, x - 2, -30, 24, 10, 4);
+  }
+}
 function drawWeapon(c, type, el = 0, heat = 0) {
+  if (type > 5) { c.save(); c.translate(42, 0); c.scale(.95, .95); drawArmor(c, type - 6, el, heat); c.restore(); return; }
   const E = ELEMS[el] || ELEMS[0], L = 4.5;
   const hot = heat > 0 ? `color-mix(in srgb, ${heat > .7 ? '#ffe27a' : '#ff6a2c'} ${Math.round(heat * 100)}%, ${E.c})` : E.c;
   const wood = '#a5673a';
