@@ -79,7 +79,7 @@ function coopDom() {
   const lv = hold ? hold.lv : m?.lv ?? 0, has = m || hold, full = lv >= 15, up = shopRate(S, lv, Net.me), br = Math.round((100 - up) * shopBreak(S, lv)), dn = 100 - up - br, cost = hitCost(lv), poor = has && S[cost] < 1;
   $('codds').style.visibility = has && !full ? '' : 'hidden';
   if (has) [[up, '成功'], [dn, '退级'], [br, '碎']].forEach(([v, n], i) => { const e = $('codds').children[i]; e.hidden = !v; e.style.flexGrow = Math.max(v, 16); e.style.flexBasis = '0'; if (e.textContent !== `${n}${v}%`) e.textContent = `${n}${v}%`; });
-  setText('cHitT', !has ? '先拿一件' : full ? '满级！'   : S.duo && S.duo.by !== Net.me && !poor ? '合击！快敲' : poor ? `缺${cost === 'ore' ? '铁矿' : '魔晶'}` : `强化到+${lv + 1}`); $('cHit').disabled = !m || !!hold || full || poor || S.night;
+  setText('cHit', !has ? '先拿一件' : full ? '满级！'   : S.duo && S.duo.by !== Net.me && !poor ? '合击！快敲' : poor ? `缺${cost === 'ore' ? '铁矿' : '魔晶'}` : `强化到+${lv + 1}`); $('cHit').disabled = !m || !!hold || full || poor || S.night;
   setText('cMake', S.items.length >= slots(S) ? '货架满了' : S.blank < 1 ? '缺胚子' : S.ore < 1 ? '缺铁矿' : '打造'); $('cMake').disabled = S.items.length >= slots(S) || S.blank < 1 || S.ore < 1 || !!hold || S.night;
   $('melt').hidden = !m || !!hold || S.night || !!m.ord; $('ench').disabled = $('melt').hidden; if ($('ench').disabled) $('els').hidden = true; const n = crew(); $('blow').hidden = n < 2 || S.night; $('cSay').hidden = S.night; if (S.night) $('cSays').hidden = true; once('team', [n > 1, roleOf(S, Net.me), !!S.cd['r' + Net.me]], () => { [...$('cSays').children].forEach((b, i) => { if (i < 4) { b.className = roleOf(S, Net.me) === i + 1 ? 'y' : ''; b.disabled = !!S.cd['r' + Net.me]; } else b.hidden = n < 2; }); const ro = roleOf(S, Net.me); setText('cSay', ro ? ROLES[ro - 1][0] : '分工'); }); $('blow').disabled = !!S.cd[Net.me]; const rk = roleOf(S, Net.me), sc = S.cd['s' + Net.me]; $('skill').disabled = S.night || !!sc || (rk === 2 && (!m || !!hold)); setText('skill', !rk ? '分工' : sc ? `${Math.ceil(sc)}秒` : '技能'); setText('blow', S.cd[Net.me] ? `${S.cd[Net.me] | 0}秒` : '鼓风');
   // 新的一天
@@ -172,12 +172,9 @@ function give(id) {
   if (m && !m.ord && m.t === o.t && m.lv >= o.lv && o.el) return toast(`客人要${ENCH[o.el][0]}属性，点“附魔”`);
   const r = S.items.filter(i => !i.by && !i.ord && i.t === o.t).sort((a, b) => fits(b, o) - fits(a, o) || b.lv - a.lv)[0]; if (!m || m.ord || m.t !== o.t) { if (r) { act('take', r.id); return toast(`拿起了${WNAME[o.t]}+${r.lv}`); } return toast(`客人要${WNAME[o.t]}+${o.lv}，先点“打造”`); } toast(`还差一点，要强化到+${o.lv}`);
 }
-// 火候：指针来回走，绿区中间敲下去最准；每件装备每一级的绿区位置不同
-const heatAt = () => { const x = (T * .85) % 2; return x < 1 ? x : 2 - x; }, heatMid = m => .2 + ((m.id * 37 + m.lv * 53) % 61) / 100;
-const heatOf = m => { const d = Math.abs(heatAt() - heatMid(m)); return d < .06 ? 2 : d < .16 ? 1 : 0; };
 function coopHit() {
   const S = shop(), m = myItem(); if (!C || C.strike || !m || S.night || S.over || m.lv >= 15 || S[hitCost(m.lv)] < 1) return;
-  C.strike = { t: 0, id: m.id, ty: m.t, lv: m.lv, el: m.el, hold: m.lv >= 9 ? .5 : m.lv >= 6 ? .25 : 0, hit: false }; const h = heatOf(m); C.strike.h = h; C.strike.seq = act(['hit', 'hit1', 'hit2'][h], m.id); if (h > 1) Sfx.play('tap'); coopDom();
+  C.strike = { t: 0, id: m.id, ty: m.t, lv: m.lv, el: m.el, hold: m.lv >= 9 ? .5 : m.lv >= 6 ? .25 : 0, hit: false }; C.strike.seq = act('hit', m.id); coopDom();
 }
 function coopResolve(r) {
   const s = C.strike, P = seats()[0]; C.strike = null; C.faceT = .9; const up = r[1] === 'up' || r[1] === 'crit', lv = r[2];
@@ -256,8 +253,7 @@ function drawCoop(dt) {
   const lx = $('cStage').getBoundingClientRect().left, tx = ms.length ? Math.max(P.x - 24 * u, lx + 104) : P.x - 62 * u, big = ms.length ? .8 : 1;
   if (cur) { const tr = tierOf(cur.lv); text(c, '+' + cur.lv, tx, P.top + 30 * G.u, 50 * G.u * big, tr ? ELEMS[tr].c : '#fff'); text(c, ELEMS[tr].n + WNAME[cur.t], tx, P.top + 62 * G.u, 18 * Math.max(.85, G.u)); }
   else if (!S.night) text(c, '点“打造”开工', tx, P.top + 40 * G.u, 24 * Math.max(.85, G.u) * big, '#ffd23f');
-  bubble(P, Net.me); if (st?.h && st.t < .6) text(c, st.h > 1 ? '完美火候+10%' : '火候不错+4%', P.x + 6 * u, P.y - 58 * u - st.t * 20, 20, st.h > 1 ? '#7dffa8' : '#ffe9b8');
-  const hb = $('heat'), hs = m && !st && !$('cHit').disabled; hb.style.visibility = hs ? '' : 'hidden'; if (hs) { const z = heatMid(m) * 100; hb.children[0].style.left = z - 16 + '%'; hb.children[1].style.left = z - 6 + '%'; hb.children[2].style.left = heatAt() * 100 + '%'; }
+  bubble(P, Net.me);
   if (S.th?.k) { const x = G.x + (ms.length ? 14 : 118) * G.u, Y = G.y + 78 * G.u; for (const [a, z] of [[-50, .9], [0, 1.3], [48, .95]]) { c.save(); c.translate(x + a * G.u, Y - 60 * G.u); c.scale(G.u, G.u); flame(c, 0, 0, z, T + a); c.restore(); } const b = $('catch'), q = $('cStage').getBoundingClientRect(); b.style.transform = `translate(${clamp(x - q.left - 42, 0, q.width - 84)}px,${Y - q.top - 112}px)`; }
   else if (S.th) { const W = Math.min(VW, 480) - 90, x = G.x + Math.sin(T * 2.1) * W / 2, Y = G.y + 80 * G.u; c.save(); c.translate(x, Y); c.scale(Math.cos(T * 2.1) < 0 ? -.95 : .95, .95); drawHero(c, 4, { t: T, ang: 0, mv: true, walk: T * 14, face: 'hit' }); box(c, INK, 0, -26, -68, 52, 12, 5); for (const e of [-11, 11]) ell(c, '#fff', 0, e, -62, 5, 4); ell(c, '#a5673a', 4, -34, -30, 17, 20); c.restore(); const b = $('catch'), q = $('cStage').getBoundingClientRect(); b.style.transform = `translate(${x - q.left - 42}px,${Y - q.top - 92}px)`; }
   fx(dt); drawPops(dt, P.x + (ms.length ? 40 : 84) * u, P.top + (ms.length ? 96 : 70) * G.u, u); if (news && (news.t += dt) > 2.6) news = null; const gl = $('cGoal'), gt = news ? news.s : C.goal, gc = news ? news.bad ? 'b' : 'n' : ''; if (gl.className !== gc) gl.className = gc; if (gl.textContent !== gt) gl.textContent = gt;
@@ -268,7 +264,7 @@ function drawCoop(dt) {
 $('goods').replaceChildren(...GOODS.map((g, i) => { const b = btn(null, '', () => { act('buy', i); Sfx.play('tap'); }), k = document.createElement('canvas'); b.append(k, tag('span'), tag('small'), tag('span', '', 'coin')); return b; }));
 $('mk').replaceChildren(...WNAME.map((n, i) => { const b = btn(null, '', () => { $('mk').hidden = true; act('make', i); Sfx.play('fire'); }); b.append(document.createElement('canvas'), tag('span', n)); return b; }));
 $('cMake').onclick = () => { const M = $('mk'); M.hidden = !M.hidden; if (M.hidden) return; const want = new Set(shop().orders.map(o => o.t)); [...M.children].forEach((b, i) => { b.className = want.has(i) ? 'y' : ''; icon(b.firstChild, (q, w, h) => weaponIcon(q, w, h, i, 1)); }); };
-$('cHit').onpointerdown = e => { if (e.button) return; e.preventDefault(); coopHit(); }; $('cHit').onclick = e => { if (!e.detail) coopHit(); };
+$('cHit').onclick = coopHit;
 $('skill').onclick = () => { const k = roleOf(shop(), Net.me); if (!k) { $('cSays').hidden = false; return; } act('skill', 0); }; $('blow').onclick = () => { act('blow', 0); Sfx.play('fire'); };
 $('cSays').replaceChildren(...ROLES.map((x, i) => { const b = btn(null, '', () => { act('role', i); $('cSays').hidden = true; }); b.append(tag('b', x[0]), tag('small', x[1]), tag('small', `技能：${SKILLS[i][1]}`)); return b; }), ...CSAY.slice(0, 6).map((s, i) => btn(s, '', () => { act('say', i); $('cSays').hidden = true; }))); $('cSay').onclick = () => $('cSays').hidden = !$('cSays').hidden;
 $('catch').onpointerdown = e => { e.preventDefault(); act('slap', 0); Sfx.play('hit'); }; $('catch').onkeydown = e => { if (e.key === 'Enter') act('slap', 0); };

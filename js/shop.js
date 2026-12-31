@@ -51,7 +51,6 @@ const SKILLS = [['千锤百炼', '接下来4锤成功率+20%'], ['元素共鸣',
 // 每日挑战：打烊时三选一，也可以不选
 const CONS = [['赶时间', '客人耐心-20%，收入+25%'], ['高手局', '订单高2级，收入+40%'], ['脆铁', '碎裂率翻倍，收入+30%'], ['稳如山', '交满5单，自己不敲碎装备，拿奖金'], ['零差评', '没有一位客人生气，拿奖金'], ['精打细算', '白天不能买材料，收入+35%']];
 const conPay = [.25, .4, .3, 0, 0, .35], conPrize = S => 80 + 30 * S.day, con = (S, i) => S.con === i + 1;
-const HEAT = [0, 4, 10];   // 火候：普通、不错、完美，各加多少成功率
 const STARS = ['路边小摊', '街角铁铺', '知名工坊', '百年名店', '皇家御用', '传说铁匠铺'], RIVALS = ['黑炉铁铺', '金牙商会', '飞天锤坊'];
 const SLOTS = 6, HEARTS = 5, CRYSTAL = 5;   // 从+5往上强化要用魔晶
 const PAY = [0, 46, 52, 60, 70, 84, 120, 165, 230, 320, 440, 600, 800, 1000];   // 各等级订单的基础价
@@ -192,9 +191,9 @@ function shopAct(S, who, seq, kind, arg, n) {
     S.gold += pay; S.earn += pay; S.total += pay; S.served++; S.sv++; S.items = S.items.filter(i => i !== mine); if (o.cnt > 1) { o.cnt--; o.pat = Math.min(o.max, o.pat + o.max * .3); } else S.orders = S.orders.filter(x => x !== o); if (S.orders.length === 0) S.next = Math.min(S.next, 2.5); S.fav[o.ch]++; if (today$(S).bounty) S.ore += 2; log('sold', who, pay);
     if (S.fav[o.ch] % KEEP === 0 && S.fav[o.ch] <= KEEP * 5) { const g = (20 + 15 * love(S, o.ch)) * (has(S, 19) ? 2 : 1); S.gold += g; S.gem += 2; log('fav', o.ch, g); } goalUp(S, 0, 1, 1); goalUp(S, 2, S.combo); return true;
   }
-  if (kind === 'hit' || kind === 'hit1' || kind === 'hit2') {
+  if (kind === 'hit') {
     const no = () => { S.res[who] = [seq, 'no', 0]; return false; }; if (!mine || mine.id !== arg || mine.lv >= 15) return no();
-    const m = hitCost(mine.lv); if (S[m] < 1) return no(); if (Math.random() >= (has(S, 10) ? .2 : 0) + (S.thm === 6 ? .15 : 0)) S[m]--; const rate = shopRate(S, mine.lv, who) + HEAT[+kind[3] || 0], duo = S.duo && S.duo.by !== who; if (S.luck > 0 && !npcOf(who)) S.luck--; S.duo = duo ? null : { by: who, left: has(S, 15) ? 4 : 2.2 };
+    const m = hitCost(mine.lv); if (S[m] < 1) return no(); if (Math.random() >= (has(S, 10) ? .2 : 0) + (S.thm === 6 ? .15 : 0)) S[m]--; const rate = shopRate(S, mine.lv, who), duo = S.duo && S.duo.by !== who; if (S.luck > 0 && !npcOf(who)) S.luck--; S.duo = duo ? null : { by: who, left: has(S, 15) ? 4 : 2.2 };
     let r = 'up'; if (Math.random() * 100 < rate) { if (Math.random() < .06 + (today$(S).crit || 0) + (has(S, 2) ? .1 : 0) + .03 * S.up[18] + (S.thm === 9 ? .06 : 0) && mine.lv < 14) { r = 'crit'; mine.lv += 2; } else mine.lv++; goalUp(S, 1, mine.lv); }
     else if (Math.random() < shopBreak(S, mine.lv)) { if (S.guard > 0) { S.guard--; r = 'save'; } else { r = 'break'; if (!npcOf(who)) S.brk++; if (has(S, 5)) { S.ore += 6; S.gem++; } if (mine.ord) { S.orders = S.orders.filter(o => o.id !== mine.ord); S.gold = Math.max(0, S.gold - 20); S.combo = 0; } if (mine.lv >= 4) log('broke', who, mine.lv); S.items = S.items.filter(i => i !== mine); } } else { r = 'down'; mine.lv = Math.max(0, mine.lv - 1); }
     S.res[who] = [seq, r, mine.lv, duo ? 1 : 0]; return true;
