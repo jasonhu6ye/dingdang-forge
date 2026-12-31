@@ -14,7 +14,7 @@ function startCoop(cont) {
   Net.M = { ...Net.M, id: 1 + rnd(1e6), ph: 'coop', pl: [], res: null, left: 0, tw: 0, shop: packShop(SH) }; onM(Net.M);
 }
 function enterCoop() {   // onM 切到开店时调用
-  C = { ntab: 0, a: [], strike: null, face: 'ok', faceT: 0, shake: 0, id: Net.M.id, day: 0, m: {}, say: {} }; F = null; coopSig = {}; logSeen = shop()?.log[0] || 0; parts.length = pops.length = floats.length = 0; $('mk').hidden = $('cSays').hidden = true; show('coop'); Sfx.play('go'); coopDom();
+  C = { ntab: 0, a: [], strike: null, face: 'ok', faceT: 0, shake: 0, id: Net.M.id, day: 0, m: {}, say: {} }; F = null; coopSig = {}; logSeen = shop()?.log[0] || 0; parts.length = pops.length = floats.length = 0; shutSheets(); show('coop'); Sfx.play('go'); coopDom();
 }
 function act(kind, arg) {
   if (!C) return 0; const seq = ++aSeq;
@@ -83,8 +83,9 @@ function coopDom() {
   if (has) [[up, '成功'], [dn, '退级'], [br, '碎']].forEach(([v, n], i) => { const e = $('codds').children[i]; e.hidden = !v; e.style.flexGrow = Math.max(v, 16); e.style.flexBasis = '0'; if (e.textContent !== `${n}${v}%`) e.textContent = `${n}${v}%`; });
   setText('cHit', foe ? `攻击 ${foeDmg(S, m)}` : !has ? '先拿一件' : full ? '满级！'   : S.duo && S.duo.by !== Net.me && !poor ? '合击！快敲' : poor ? `买${GOODS[gi].n}` : `强化到+${lv + 1}`); $('cHit').disabled = foe ? !!hold : !m || !!hold || full || S.night || (poor && (S.gold < cost$(S, Net.me, gi) || con(S, 5)));
   setText('cMake', foe ? foe.df[Net.me] ? '挡好了' : '防御' : S.items.length >= slots(S) ? '货架满了' : S.blank < 1 ? '缺胚子' : S.ore < 1 ? '缺铁矿' : '打造'); $('cMake').disabled = S.items.length >= slots(S) || S.blank < 1 || S.ore < 1 || !!hold || S.night; if (foe) { $('cMake').disabled = !foe.warn || !!foe.df[Net.me]; $('mk').hidden = true; } $('cMake').classList.toggle('alarm', !!foe && foe.warn > 0 && !foe.df[Net.me]);
-  $('melt').hidden = !m || !!hold || S.night || !!m.ord; $('ench').disabled = $('melt').hidden; if ($('ench').disabled) $('els').hidden = true; const n = crew(); $('blow').hidden = n < 2 || S.night; $('cSay').hidden = S.night; if (S.night) $('cSays').hidden = true; once('team', [n > 1, roleOf(S, Net.me), !!S.cd['r' + Net.me]], () => { [...$('cSays').children].forEach((b, i) => { if (i < 4) { b.className = roleOf(S, Net.me) === i + 1 ? 'y' : ''; b.disabled = !!S.cd['r' + Net.me]; } else b.hidden = n < 2; }); const ro = roleOf(S, Net.me); setText('cSay', ro ? ROLES[ro - 1][0] : '分工'); }); $('blow').disabled = !!S.cd[Net.me]; const rk = roleOf(S, Net.me), sc = S.cd['s' + Net.me]; $('skill').disabled = S.night || !!sc || (rk === 2 && (!m || !!hold)); setText('skill', !rk ? '分工' : sc ? `${Math.ceil(sc)}秒` : '技能'); setText('blow', S.cd[Net.me] ? `${S.cd[Net.me] | 0}秒` : '鼓风');
+  $('melt').hidden = !m || !!hold || S.night || !!m.ord; $('ench').disabled = $('melt').hidden; if ($('ench').disabled) $('els').hidden = true; const n = crew(); $('blow').hidden = n < 2 || S.night; $('cSay').hidden = S.night; if (S.night) $('cSays').hidden = true; once('team', [n > 1, roleOf(S, Net.me), !!S.cd['r' + Net.me]], () => { [...$('cSays').children].forEach((b, i) => { if (i < 4) { b.className = roleOf(S, Net.me) === i + 1 ? 'y' : ''; b.disabled = !!S.cd['r' + Net.me]; } else b.hidden = n < 2; }); const ro = roleOf(S, Net.me); setText('cSay', ro ? ROLES[ro - 1][0] : '分工'); }); $('blow').disabled = !!S.cd[Net.me]; const rk = roleOf(S, Net.me), sc = S.cd['s' + Net.me]; $('skill').disabled = S.night || !!sc || (rk === 2 && (!m || !!hold)); setText('skill', !rk ? phone.matches ? '技能' : '分工' : sc ? `${Math.ceil(sc)}秒` : '技能'); setText('blow', S.cd[Net.me] ? `${S.cd[Net.me] | 0}秒` : '鼓风');
   if (!S.night && !C.tip && mates().length && S.day < 6) { C.tip = 1; setTimeout(() => toast('点舞台上的队友，可以击掌、递装备、扔番茄'), 3500); } if ($('mateM').hidden === false && S.night) $('mateM').hidden = true;
+  chipsDom(S);
   // 新的一天
   if (!S.night && C.day !== S.day) { C.day = S.day; C.dawn = T; C.ntab = 0; }
   // 打烊
@@ -96,7 +97,7 @@ function coopDom() {
 let menuId = 0;
 function hang(sell) { const m = myItem(); if (C.strike) return; if (!m) return toast(sell ? '先拿一件装备，再挂上货架' : '先拿一件装备，再摆进展示柜'); act(sell ? 'hang' : 'show', m.id); Sfx.play('tap'); toast(sell ? '挂上货架了，等散客来买' : `摆进展示柜，订单收入+${m.lv}%`); }
 function shelfMenu(id) {
-  const i = shop().shelf.find(x => x.id === id), M = $('shMenu'); if (!i) return; if (menuId === id) { menuId = 0; M.hidden = true; return; } menuId = id; M.hidden = false; const go = k => () => { act(k, id); menuId = 0; M.hidden = true; Sfx.play('tap'); };
+  const i = shop().shelf.find(x => x.id === id), M = $('shMenu'); if (!i) return; if (menuId === id) { menuId = 0; M.hidden = true; return; } $('shelf4').classList.remove('open'); menuId = id; M.hidden = false; const go = k => () => { act(k, id); menuId = 0; M.hidden = true; Sfx.play('tap'); };
   M.replaceChildren(tag('p', `${WNAME[i.t]}+${i.lv}：${i.sell ? '售卖中，等散客来买' : `展示中，订单收入+${i.lv}%`}`), btn(i.sell ? '移到展示柜' : '移到售卖货架', 'y', () => { if (spot(shop(), !i.sell).length >= SHELF) return toast('那边已经满了'); go('flip')(); }), btn('取下来', '', () => { if (shop().items.length >= slots(shop())) return toast('下面的位置满了'); go('down')(); }));
 }
 // 妖王占用订单那一排
@@ -318,7 +319,7 @@ function drawCoop(dt) {
   ms.forEach((p, i) => mateSeat(all[i + 1], p, i, S));
   const petOn = S.pet ? () => { const W = Math.min(VW, 760), z = T * .35, x = G.x + W * (.08 + .3 * Math.sin(z)); c.save(); c.translate(x, G.y + 104 * G.u); const q = Math.max(.75, G.u) * .95; c.scale(Math.cos(z) < 0 ? -q : q, q); drawPet(c, S.pet - 1, T); c.restore(); } : null;
   const cur = C.strike ? { t: C.strike.ty, lv: C.strike.lv, el: C.strike.el } : m; if (T - (C.am ?? -9) < .16) ham = .5; station(P, hero, { cur, crown: S.mvp === Net.me, ham, heat, wob, face: st ? 'angry' : C.face, mallet: hammer() }); petOn?.(); drawToss(dt);
-  const lx = $('cStage').getBoundingClientRect().left, tx = ms.length ? Math.max(P.x - 24 * u, lx + 104) : P.x - 62 * u, big = ms.length ? .8 : 1;
+  const lx = $('cStage').getBoundingClientRect().left, tx = ms.length ? Math.max(P.x - 24 * u, lx + (phone.matches ? 60 : 104)) : P.x - 62 * u, big = ms.length ? .8 : 1;
   if (cur) { const tr = tierOf(cur.lv); text(c, '+' + cur.lv, tx, P.top + 30 * G.u, 50 * G.u * big, tr ? ELEMS[tr].c : '#fff'); text(c, ELEMS[tr].n + WNAME[cur.t], tx, P.top + 62 * G.u, 18 * Math.max(.85, G.u)); if (m && relay(m)) text(c, `${m.sm.length}人接力 价+${Math.round(relay(m) * 100)}%`, tx, P.top + 62 * G.u + 20, 15, '#a9f0c4'); }
   else if (!S.night) text(c, '点“打造”开工', tx, P.top + 40 * G.u, 24 * Math.max(.85, G.u) * big, '#ffd23f');
   bubble(P, Net.me);
@@ -328,6 +329,18 @@ function drawCoop(dt) {
   for (let i = floats.length; i--;) { const f = floats[i]; f.t += dt; if (f.t > 1.3) { floats.splice(i, 1); continue; } text(c, f.s, G.x, G.top + 60 * G.u - f.t * 50, 38, '#ffd23f'); }
   if (C.dawn != null && T - C.dawn < 2.4) { const k = Math.min(1, (T - C.dawn) * 6, (2.4 - (T - C.dawn)) * 6), h = 92 * k, Y = P.top + P.h / 2; c.fillStyle = '#ff7a1a'; c.fillRect(0, Y - h / 2, VW, h); c.strokeStyle = INK; c.lineWidth = 5; c.strokeRect(-9, Y - h / 2, VW + 18, h); if (k > .8) { text(c, `第${S.day}天 ${today$(S).n}`, VW / 2, Y - 14, 30, '#fff'); text(c, today$(S).d, VW / 2, Y + 22, 18, '#ffe9b8', { line: 4, max: VW - 24 }); } }
 }
+/* ---------- 手机版：菜单从底部弹出，点外面关闭 ---------- */
+const phone = matchMedia('(max-width:600px)'), SHEETS = ['mk', 'cSays', 'mateM', 'shMenu', 'els'], opened = () => ['shelf4', 'strip'].some(k => $(k).classList.contains('open') && !$(k).hidden) || SHEETS.some(k => !$(k).hidden);
+function shutSheets() { for (const k of SHEETS) $(k).hidden = true; for (const k of ['shelf4', 'strip']) $(k).classList.remove('open'); menuId = 0; if (C) C.mm = ''; scrim(); }
+const scrim = () => $('scrim').classList.toggle('on', phone.matches && screen === 'coop' && opened());
+function layPhone() { shutSheets(); if (phone.matches) $('chips').append($('cSay'), $('melt')); else $('cStage').append($('melt'), $('cSay')); }
+function chipsDom(S) {
+  if (!phone.matches) return; const B = S.big, m = S.mer, h = myItem(), n = B ? B.need.filter(x => x[2]).length : 0, go = B ? B.need.some(x => !x[2] && S.items.some(i => !i.ord && (!i.by || i === h) && i.t === x[0] && i.lv >= x[1])) : !!m && S.gold >= m.p;
+  setText('chShelf', `货架 ${spot(S, 1).length}/${SHELF}`); setText('chDeal', B ? n === B.need.length ? '委托完成' : `委托 ${n}/${B.need.length}` : m ? '商人来了' : '没有委托'); $('chDeal').disabled = !B && !m; $('chDeal').classList.toggle('go', go); if (S.night || (!B && !m)) $('strip').classList.remove('open'); if (S.night && opened()) shutSheets(); scrim();
+}
+const openSheet = k => { const on = $(k).classList.contains('open'); shutSheets(); if (on) return; $(k).classList.add('open'); coopSig.shelf = coopSig.strip = ''; Sfx.play('tap'); coopDom(); };   // 藏着的画布没有尺寸，打开时重画
+$('chShelf').onclick = () => openSheet('shelf4'); $('chDeal').onclick = () => openSheet('strip'); $('scrim').onclick = shutSheets;
+$('coop').addEventListener('click', e => { if (phone.matches && C) { if (e.target.closest('#strip button')) shutSheets(); else scrim(); } }); phone.addEventListener('change', layPhone); layPhone();
 /* ---------- 按钮 ---------- */
 $('goods').replaceChildren(...GOODS.map((g, i) => { const b = btn(null, '', () => { act('buy', i); Sfx.play('tap'); }), k = document.createElement('canvas'); b.append(k, tag('span'), tag('small'), tag('span', '', 'coin')); return b; }));
 $('mk').replaceChildren(...WNAME.map((n, i) => { const b = btn(null, '', () => { $('mk').hidden = true; act('make', i); Sfx.play('fire'); }); b.append(document.createElement('canvas'), tag('span', n)); return b; }));
