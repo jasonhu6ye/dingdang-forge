@@ -14,7 +14,8 @@ function segOf(rp) {
 }
 const rpNow = p => !p.sea || p.sea === seaNo() ? p.rp : Math.floor(p.rp / 2);
 const RANK_N = 4, RANK_WAIT = 12, RANK_QUIT = 15;   // 几个人一局、等几秒、中途离开扣几分
-const rankPool = (d = dayNo()) => { const a = [0, 1, 2, 3, 5], b = [7, 8, 9, 10, 11]; return [a[d % 5], a[(d + 1 + Math.floor(d / 5) % 4) % 5], b[d * 3 % 5]]; };   // 每天三种，每局抽一种
+const rankPool = (d = dayNo()) => { const a = [1, 2, 3, 5], b = [7, 8, 9, 10, 11]; return [a[d % 4], a[(d + 1 + Math.floor(d / 4) % 3) % 4], b[d * 3 % 5]]; };   // 每天三种，每局抽一种
+const RANK_MD = 14, modeName = m => m === RANK_MD ? '排位赛' : MODES[m]?.n || '';   // 排位赛在战绩里单独算一种，不记进抽到的那个模式
 const streakPay = n => n > 1 ? Math.min(10, (n - 1) * 3) : 0;
 // 段位分：第一名加、最后一名扣，对手里真人越多分越多；不会掉出已经到过的段位；只打电脑最多到黄金满分
 function rankGain(pts, rk, n, bots) {
