@@ -49,7 +49,7 @@ function denEnd() {
 }
 function denAgain() { const S = DEN.run; if (!S) return leave(); denRun(S.m, S.m === 'lv' && S.win ? Math.min(60, S.l + 1) : S.l); }
 /* ---------- 大厅 ---------- */
-function denOpen(tab) { if (tab != null) DEN.tab = tab; DEN.from = 1; FLY.from = 0; FUN.run = null; DEN.run = null; show('den'); denUI(); }
+function denOpen(tab) { if (tab != null) DEN.tab = tab; DEN.from = 1; FLY.from = HUB.from = 0; FUN.run = null; DEN.run = null; show('den'); denUI(); }
 function denClose() { DEN.from = 0; Sfx.play('tap'); show('menu'); lobbyUI(); }
 const denTab = i => { DEN.tab = i; save('dtab', i); Sfx.play('tap'); denUI(); $('dBody').scrollTop = 0; };
 async function denGo(md, how) {   // 开一桌：和电脑练、开房间、快速加入
@@ -90,7 +90,7 @@ function drawDen(dt) {   // 半夜的仓库：架子、灯笼、一堆货，老�
 }
 /* ---------- 接到大厅的按钮上 ---------- */
 $('dTabs').replaceChildren(...['对战', '合作', '单人', '排行'].map((n, i) => btn(n, '', () => denTab(i)))); $('denBtn').onclick = () => { Sfx.play('go'); denOpen(); }; $('dBack').onclick = denClose; $('dHelp').onclick = denHelp; $('dRX').onclick = () => { $('dRule').hidden = true; }; $('fmX').onclick = () => { $('fMap').hidden = true; denUI(); }; $('dRot').onclick = () => { save('norot', load('norot', '') ? '' : '1'); denHelp(); };
-$('ncBtn').onclick = () => { if (!Net.host || Net.M?.ph !== 'wait') return; Net.M = isFly(Net.M.md) ? { ...Net.M, mp: ((Net.M.mp | 0) + 1) % 3 } : { ...Net.M, nc: Net.M.nc ? 0 : 1 }; Sfx.play('tap'); dom(); push(); };
+$('ncBtn').onclick = () => { if (!Net.host || Net.M?.ph !== 'wait') return; if (isHh(Net.M.md)) { Sfx.play('tap'); return hhOwnUI(); } Net.M = isFly(Net.M.md) ? { ...Net.M, mp: ((Net.M.mp | 0) + 1) % 3 } : { ...Net.M, nc: Net.M.nc ? 0 : 1 }; Sfx.play('tap'); dom(); push(); };
 $('dKinds').replaceChildren(...FDK.slice(1).map(k => tag('span', k))); $('dCards').replaceChildren(...FDCARD.map(([n, d], i) => { const e = tag('div'), k = document.createElement('canvas'); e.append(k, tag('b', n), tag('small', d)); k.dataset.k = i; return e; }));
 new MutationObserver(() => { if (!$('dRule').hidden) requestAnimationFrame(() => $('dCards').querySelectorAll('canvas').forEach(k => icon(k, (q, w, h) => { q.translate(w / 2, h / 2); q.scale(h / 54, h / 54); fdFace(q, +k.dataset.k); }))); }).observe($('dRule'), { attributes: true, attributeFilter: ['hidden'] });
 setInterval(() => { if (screen === 'den') { const s = JSON.stringify([Net.status, Net.status === 'on' ? Net.openRooms().filter(r => isDen(r.m)).map(r => [r.c, r.n]) : 0]); if (s !== DEN.sig) { DEN.sig = s; if (DEN.tab < 2) denUI(); } } }, 1200);

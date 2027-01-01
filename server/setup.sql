@@ -549,9 +549,23 @@ begin
   select jsonb_build_object('f', x.f, 'h', x.h, 'v', x.v) into c from forge.covers x where x.uid = d; return jsonb_build_object('c', c);
 end $$;
 
+-- 你画我猜的画册：每人最多12幅，只有自己能读写；时间新的为准
+create table if not exists forge.arts(uid bigint primary key references forge.users(id) on delete cascade, at bigint not null, d jsonb not null);
+alter table forge.arts enable row level security;
+create or replace function public.dd_art(p_token text, p_at bigint, p_data jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me bigint := forge.who(p_token); r jsonb;
+begin
+  if me is null then return '{"err":"auth"}'; end if;
+  if p_data is not null and p_at > 0 and p_at < 1e13 then
+    if jsonb_typeof(p_data) <> 'array' or jsonb_array_length(p_data) > 12 or octet_length(p_data::text) > 48000 then return '{"err":"size"}'; end if;
+    insert into forge.arts(uid, at, d) values (me, p_at, p_data) on conflict (uid) do update set at = excluded.at, d = excluded.d where forge.arts.at < excluded.at;
+  end if;
+  select jsonb_build_object('at', a.at, 'data', a.d) into r from forge.arts a where a.uid = me; return coalesce(r, '{"at":0,"data":[]}');
+end $$;
+
 revoke all on all functions in schema forge from public;
-revoke all on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_eyes(text, text, int), public.dd_guild(text, text, text, int) from public;
+revoke all on function public.dd_register(text, text), public.dd_art(text, bigint, jsonb), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_eyes(text, text, int), public.dd_guild(text, text, text, int) from public;
 grant usage on schema public to anon;
-grant execute on function public.dd_register(text, text), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_eyes(text, text, int), public.dd_guild(text, text, text, int) to anon;
+grant execute on function public.dd_register(text, text), public.dd_art(text, bigint, jsonb), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_eyes(text, text, int), public.dd_guild(text, text, text, int) to anon;
 notify pgrst, 'reload schema';
-select '好了，账号、好友、留言板、公会、恢复码、朋友圈和主页封面都装好了' as 结果;
+select '好了，账号、好友、留言板、公会、恢复码、朋友圈、主页封面和画册都装好了' as 结果;

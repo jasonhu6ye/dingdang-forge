@@ -172,7 +172,7 @@ function fyEndUI(P) {
   const news = Me.record({ games: 1, wins: won ? 1 : 0, yb: P.bp[me] }, [0, 0, won ? 1 : 0], { md: M.md, bots: M.pl.filter(isBot).length, r: L.map(i => [info(M.pl[i]).nm, h(i), rk(i), i === me ? 1 : 0]) }), p = Profile.v, d = p.yd[0] === dayNo() ? p.yd[1] : 0, pay = d < FYPAY ? won ? 20 : 8 : 0; Profile.set({ ...p, yd: [dayNo(), d + 1], bonus: p.bonus + pay }); setText('lPay', pay ? `+${pay}装扮币，今天还有${FYPAY - d - 1}次` : '今天的5次奖励领完了'); brag(news);
 }
 /* ---------- 大厅 ---------- */
-function flyOpen() { FLY.from = 1; DEN.from = FUN.from = 0; show('fly'); flyUI(); }
+function flyOpen() { FLY.from = 1; DEN.from = FUN.from = HUB.from = 0; show('fly'); flyUI(); }
 async function flyGo(how) {
   if (busy) return; const md = 21 + FLY.g; FLY.from = 1; Sfx.play('go'); if (how === 'bot') { solo = true; Net.solo(); Net.M = { ...newM(1), md, bn: FLY.foe, bl: FLY.lv, mp: FLY.mp }; key = ''; return startMatch(); }
   if (Net.status !== 'on') return toast('现在连不上联机，先和电脑玩'); const old = load('mode', 0), r = how === 'quick' && Net.openRooms().find(r => r.m === md && !r.k); save('mode', md); try { await enter(r ? r.c : code4(), r ? true : 'new'); } finally { save('mode', old); } if (screen === 'wait' && Net.host && Net.M) { Net.M = { ...Net.M, mp: FLY.mp }; push(); } if (screen === 'wait' && how === 'quick' && !r) toast('还没人开这个，先等等，或加电脑开始');

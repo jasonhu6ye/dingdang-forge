@@ -5,7 +5,7 @@ const isFun = md => md === 23 || md === 24, FNPAY = 5, MXT = 90, MXGA = 36, FPT 
 let TV = null, fnSig = '', fnB = {}, fnH = {};   // 我的画面；对手栏；房主手里的电脑；房主记的事
 const tyNow = () => Net.M?.ty, tyMe = () => Net.M.pl.indexOf(Net.me), fnStars = (p, g) => p[FNG[g].key].reduce((a, v) => a + v, 0), fnNext = (p, g) => { const i = p[FNG[g].key].findIndex(v => !v); return i < 0 ? FNG[g].max : i + 1; }, fnOpen$ = (p, g, l) => l < 2 || p[FNG[g].key][l - 2] > 0;
 /* ---------- 大厅 ---------- */
-function funOpen(g) { if (g != null) FUN.g = g; FUN.from = 1; DEN.from = FLY.from = 0; FUN.run = null; show('fun'); funUI(); }
+function funOpen(g) { if (g != null) FUN.g = g; FUN.from = 1; DEN.from = FLY.from = HUB.from = 0; FUN.run = null; show('fun'); funUI(); }
 const funCv = f => { const k = document.createElement('canvas'); requestAnimationFrame(() => k.isConnected && icon(k, (q, w, h) => { q.translate(w / 2, h / 2); q.scale(h / 58, h / 58); q.lineJoin = 'round'; f(q); })); return k; };
 const fnArt = [null, q => { mxGem(q, { k: 0, s: 0 }, -15, 9, 32); mxGem(q, { k: 1, s: 0 }, 15, 9, 32); mxGem(q, { k: 3, s: 0 }, 0, -14, 32); }, q => { for (const [x, r, i] of [[-13, -.14, 0], [13, .12, 1]]) { q.save(); q.translate(x, 0); q.rotate(r); fpCard(q, 0, 0, 28, 38, i ? GK.crown : -1, '#3f7fd0'); q.restore(); } }];
 async function funGo(how) {
@@ -19,6 +19,7 @@ function funUI() {
     big(goodCv(['chest', 'sock']), '翻个底朝天', '在长长的货堆里找东西', `${starSum(p)}/180星`, starSum(p) / 180, () => { Sfx.play('go'); denOpen(); });
     big(funCv(fnArt[1]), '消消乐', '三个连一起就消掉', `${fnStars(p, 1)}/150星`, fnStars(p, 1) / 150, () => { FUN.g = 1; Sfx.play('go'); funUI(); });
     big(funCv(fnArt[2]), '翻牌子', '记住位置，翻出一对', `${fnStars(p, 2)}/90星`, fnStars(p, 2) / 90, () => { FUN.g = 2; Sfx.play('go'); funUI(); });
+    big(funCv(hhIco[0]), '你画我猜', '四种玩法，2到8人', Profile.v.wg ? `猜中${Profile.v.wg}次` : '新玩法', null, () => { Sfx.play('go'); hhOpen(); });
   } else {
     const G = FNG[g], nx = fnNext(p, g), all = fnStars(p, g) === G.max * 3; big(funCv(fnArt[g]), '闯关', all ? '全三星，厉害' : `${G.ch[Math.floor((nx - 1) / 10)][0]}，第${nx}关`, `${fnStars(p, g)}/${G.max * 3}星`, fnStars(p, g) / G.max / 3, () => { Sfx.play('tap'); funMap(); });
     const z = tag('div', null, 'ybot'), r = tag('div', null, 'row'), a = btn('开房间', 'y', () => funGo('make')), q = btn('快速加入', 't', () => funGo('quick')), seg = (L, v, fn, lab) => { const d = tag('div', null, 'yseg'); d.append(tag('span', lab)); L.forEach(([n, k]) => { const b = btn(n, k === v ? 'on' : '', () => { fn(k); Sfx.play('tap'); funUI(); }); b.setAttribute('aria-pressed', k === v); d.append(b); }); return d; }; a.disabled = q.disabled = !on; r.append(a, q);

@@ -35,7 +35,7 @@ const Gallery = new Store('gallery', o => {
 // 档案：数字只增不减，合并时取大；每日任务按日期，日期新的为准
 const Profile = new Store('profile', o => ({
   hits: num(o.hits), broke: num(o.broke), games: num(o.games), wins: num(o.wins), best: num(o.best, 20), quests: num(o.quests), tower: num(o.tower, 20), shop: num(o.shop, 999), orders: num(o.orders), big: num(o.big), thief: num(o.thief), giftIn: num(o.giftIn), giftUse: num(o.giftUse), gave: num(o.gave), pals: num(o.pals, 999), beat: num(o.beat), likes: num(o.likes),
-  md: Array.from({ length: 25 }, (_, i) => [num(o.md?.[i]?.[0]), num(o.md?.[i]?.[1])]), log: (Array.isArray(o.log) ? o.log : []).slice(0, LOGN).map(x => [num(x?.[0], 24), num(x?.[1], 1), num(x?.[2], 1e15), (Array.isArray(x?.[3]) ? x[3] : []).slice(0, 6).map(y => [String(y?.[0] ?? '').replace(/[\p{C}<>]/gu, '').slice(0, 12), clamp(Math.floor(Number(y?.[1]) || 0), -1, 99999), num(y?.[2], 9), num(y?.[3], 1)]), ...(x?.[0] === RANK_MD ? [num(x?.[4], 13)] : [])]).filter(x => x[2]),   // 各模式的局数和胜场；最近的对局 [模式, 赢没赢, 时间, [[名字, 成绩, 名次, 是不是自己]]]
+  md: Array.from({ length: 29 }, (_, i) => [num(o.md?.[i]?.[0]), num(o.md?.[i]?.[1])]), log: (Array.isArray(o.log) ? o.log : []).slice(0, LOGN).map(x => [num(x?.[0], 28), num(x?.[1], 1), num(x?.[2], 1e15), (Array.isArray(x?.[3]) ? x[3] : []).slice(0, 6).map(y => [String(y?.[0] ?? '').replace(/[\p{C}<>]/gu, '').slice(0, 12), clamp(Math.floor(Number(y?.[1]) || 0), -1, 99999), num(y?.[2], 9), num(y?.[3], 1)]), ...(x?.[0] === RANK_MD ? [num(x?.[4], 13)] : [])]).filter(x => x[2]),   // 各模式的局数和胜场；最近的对局 [模式, 赢没赢, 时间, [[名字, 成绩, 名次, 是不是自己]]]
   nk: String(o.nk ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 8), nkAt: num(o.nkAt, 1e15),   // 昵称，和登录用的玩家ID分开
   sig: String(o.sig ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 20), wear: num(o.wear, 60), ch: num(o.ch, 6), bg: num(o.bg, 12), lk: tidyLook(o.lk), pic: okPic(o.pic), own: DRESS.map((x, i) => num(o.own?.[i], 65535)), sigAt: num(o.sigAt, 1e15),
   dex: [0, 1, 2, 3, 4, 5].map(i => num(o.dex?.[i], 63)), day: /^\d{4}-\d\d-\d\d$/.test(o.day) ? o.day : '', dq: [0, 1, 2].map(i => num(o.dq?.[i], 9999)),
@@ -46,11 +46,12 @@ const Profile = new Store('profile', o => ({
   zs: Array.from({ length: 60 }, (_, i) => num(o.zs?.[i], 3)), ze: num(o.ze, 9999), zd: [num(o.zd?.[0], 99999), num(o.zd?.[1], 9999999)], zt: num(o.zt), zc: num(o.zc, 999), zp: num(o.zp), zr: [num(o.zr?.[0], 99999), num(o.zr?.[1], 99)],   // 翻个底朝天：每关星数、无尽最多几单、每日一翻[哪天, 毫秒]、累计找对、最高连击、零失误的单数、无尽今天打了几次   // 今日活动：哪天、[对局, 胜, 锤, 转盘, 推荐模式]、领过的宝箱；签到里程碑；长期挑战领到第几级
   yb: num(o.yb), yd: [num(o.yd?.[0], 99999), num(o.yd?.[1], 99)],   // 飞行棋：累计撞回几架；[哪天, 打了几局]
   xs: Array.from({ length: 50 }, (_, i) => num(o.xs?.[i], 3)), ks: Array.from({ length: 30 }, (_, i) => num(o.ks?.[i], 3)), xb: num(o.xb, 999999), xd: [num(o.xd?.[0], 99999), num(o.xd?.[1], 99)],   // 消消乐、翻牌子每关星数，消消乐比赛最高分，[哪天, 比了几局]
+  wg: num(o.wg), wa: num(o.wa), wf: num(o.wf), wb: num(o.wb, 9999), wd: [num(o.wd?.[0], 99999), num(o.wd?.[1], 99)], pn: num(o.pn, 4), po: num(o.po, 31),   // 你画我猜：累计猜中、全员猜中的画、5秒内猜中、单人最高分、[哪天, 领了几次]、拿着的画笔、换到的画笔
   gn: String(o.gn ?? '').replace(/[\p{C}<>]/gu, '').slice(0, 8), gl: num(o.gl, 99), gt: num(o.gt, 1e15)   // 公会名、到过的公会等级
 }), (a, b) => {
-  const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests', 'tower', 'shop', 'orders', 'big', 'thief', 'giftIn', 'giftUse', 'gave', 'pals', 'beat', 'likes', 'bonus', 'cups', 'tut', 'rh', 'sn', 'gl', 'ze', 'zt', 'zc', 'zp', 'yb', 'xb']) r[k] = Math.max(a[k], b[k]);
+  const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests', 'tower', 'shop', 'orders', 'big', 'thief', 'giftIn', 'giftUse', 'gave', 'pals', 'beat', 'likes', 'bonus', 'cups', 'tut', 'rh', 'sn', 'gl', 'ze', 'zt', 'zc', 'zp', 'yb', 'xb', 'wg', 'wa', 'wf', 'wb']) r[k] = Math.max(a[k], b[k]);
   r.md = a.md.map((v, i) => [Math.max(v[0], b.md[i][0]), Math.max(v[1], b.md[i][1])]); r.log = [...new Map([...a.log, ...b.log].map(x => [x[2], x])).values()].sort((x, y) => y[2] - x[2]).slice(0, LOGN);
-  const z = b.sigAt >= a.sigAt ? b : a; r.sig = z.sig; r.wear = z.wear; r.ch = z.ch; r.bg = z.bg; r.lk = z.lk; r.pic = z.pic; r.own = a.own.map((v, i) => v | b.own[i]); r.sigAt = z.sigAt; const nn = b.nkAt >= a.nkAt ? b : a; r.nk = nn.nk; r.nkAt = nn.nkAt; r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
+  const z = b.sigAt >= a.sigAt ? b : a; r.sig = z.sig; r.wear = z.wear; r.ch = z.ch; r.bg = z.bg; r.lk = z.lk; r.pic = z.pic; r.pn = z.pn; r.po = a.po | b.po; r.wd = a.wd[0] === b.wd[0] ? [a.wd[0], Math.max(a.wd[1], b.wd[1])] : a.wd[0] > b.wd[0] ? a.wd : b.wd; r.own = a.own.map((v, i) => v | b.own[i]); r.sigAt = z.sigAt; const nn = b.nkAt >= a.nkAt ? b : a; r.nk = nn.nk; r.nkAt = nn.nkAt; r.dex = a.dex.map((v, i) => v | b.dex[i]); r.day = a.day > b.day ? a.day : b.day;
   r.dq = a.day === b.day ? a.dq.map((v, i) => Math.max(v, b.dq[i])) : (a.day > b.day ? a : b).dq;
   r.xs = a.xs.map((v, i) => Math.max(v, b.xs[i])); r.ks = a.ks.map((v, i) => Math.max(v, b.ks[i])); r.xd = a.xd[0] === b.xd[0] ? [a.xd[0], Math.max(a.xd[1], b.xd[1])] : a.xd[0] > b.xd[0] ? a.xd : b.xd;
   r.zs = a.zs.map((v, i) => Math.max(v, b.zs[i])); r.zd = a.zd[0] === b.zd[0] ? a.zd[1] && b.zd[1] ? [a.zd[0], Math.min(a.zd[1], b.zd[1])] : a.zd[1] ? a.zd : b.zd : a.zd[0] > b.zd[0] ? a.zd : b.zd; r.zr = a.zr[0] === b.zr[0] ? [a.zr[0], Math.max(a.zr[1], b.zr[1])] : a.zr[0] > b.zr[0] ? a.zr : b.zr;
@@ -74,7 +75,8 @@ const MEDALS = [ // 名字, 条件说明, 兵器, 品阶, 进度, 目标
   ['冠军', '赢下1次锦标赛', 0, 5, p => p.cups, 1], ['全勤', '累计签到30天', 5, 5, p => p.sn, 30], ['登峰', '段位到过钻石', 4, 5, p => p.rh, 4], ['过节啦', '拿到3个节日奖励', 3, 4, p => [0, 1, 2, 3, 4, 5, 6].filter(i => p.fs >> i & 1).length, 3],
   ['初来翻货', '累计找对50件', 5, 1, p => p.zt, 50], ['火眼金睛', '累计找对1000件', 4, 4, p => p.zt, 1000], ['手到擒来', '连着找对20件', 3, 3, p => p.zc, 20], ['稳如泰山', '50单一次没点错', 1, 3, p => p.zp, 50],
   ['无尽高手', '无尽翻过30单', 2, 5, p => p.ze, 30], ['仓库管家', '闯关拿到60星', 0, 4, p => p.zs.reduce((a, v) => a + v, 0), 60], ['翻个底朝天', '60关全三星', 4, 6, p => p.zs.reduce((a, v) => a + v, 0), 180], ['货堆之王', '翻货对战赢20局', 1, 5, p => [15, 16, 17, 18].reduce((a, i) => a + p.md[i][1], 0), 20],
-  ['首飞', '打完1局飞行棋', 3, 1, p => p.md[21][0] + p.md[22][0], 1], ['撞机王', '累计撞回50架飞机', 5, 4, p => p.yb, 50], ['机长', '飞行棋赢10局', 4, 4, p => p.md[21][1] + p.md[22][1], 10]
+  ['首飞', '打完1局飞行棋', 3, 1, p => p.md[21][0] + p.md[22][0], 1], ['撞机王', '累计撞回50架飞机', 5, 4, p => p.yb, 50], ['机长', '飞行棋赢10局', 4, 4, p => p.md[21][1] + p.md[22][1], 10],
+  ['人人都懂', '画一幅全员猜中的画', 2, 4, p => p.wa, 1], ['秒懂', '5秒内猜中一次', 3, 4, p => p.wf, 1], ['读画高手', '累计猜中100次', 0, 5, p => p.wg, 100]
 ];
 function weekGo(p, n, add) {   // 周任务进度，完成就发币
   const w = weekNo(), old = p.wk === w ? p.wq : WEEK.map(() => 0), news = []; n.wk = w; n.wq = old.map((v, i) => v + (add[i] || 0));
@@ -113,7 +115,7 @@ const Me = {
     Gallery.local(); Profile.local(); Shop.local(); Profile.put({ wins: w, games: g });
     try {
       const use = n => window.claude?.use?.(n), [db, user] = await Promise.all([use('db'), use('user')]), id = await user?.id(); if (!db || !id) return;
-      const col = db.collection('data/users/' + id); Gallery.link(col.doc('gallery')); Profile.link(col.doc('profile')); Shop.link(col.doc('shop'));
+      const col = db.collection('data/users/' + id); Gallery.link(col.doc('gallery')); Profile.link(col.doc('profile')); Shop.link(col.doc('shop')); HArt.link(col.doc('hart'));
     } catch (e) {}
   }
 };
