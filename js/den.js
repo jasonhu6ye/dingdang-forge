@@ -49,7 +49,7 @@ function denEnd() {
 }
 function denAgain() { const S = DEN.run; if (!S) return leave(); denRun(S.m, S.m === 'lv' && S.win ? Math.min(60, S.l + 1) : S.l); }
 /* ---------- 大厅 ---------- */
-function denOpen(tab) { if (tab != null) DEN.tab = tab; DEN.from = 1; FLY.from = 0; DEN.run = null; show('den'); denUI(); }
+function denOpen(tab) { if (tab != null) DEN.tab = tab; DEN.from = 1; FLY.from = 0; FUN.run = null; DEN.run = null; show('den'); denUI(); }
 function denClose() { DEN.from = 0; Sfx.play('tap'); show('menu'); lobbyUI(); }
 const denTab = i => { DEN.tab = i; save('dtab', i); Sfx.play('tap'); denUI(); $('dBody').scrollTop = 0; };
 async function denGo(md, how) {   // 开一桌：和电脑练、开房间、快速加入

@@ -40,13 +40,13 @@ function soTick() {   // 看看别人新发了什么
     for (const x of lk) if (N(x?.[0]) > old && x[1] === Net.me) { const k = q.id + '|' + N(x[2]); if (SO.got.has(k) || N(x[2]) !== Net.M?.id) continue; SO.got.add(k); brag([`${info(q.id).nm}给你点了赞`, ...Me.record({ likes: 1 })]); Sfx.play('perfect'); }
   }
   SO.in = !!Net.code; const on = !!Net.code && !solo; $('chatBtn').hidden = !on; setText('chatN', String(Math.min(99, SO.unread))); $('chatN').hidden = !SO.unread; if (!on && !$('chat').hidden) $('chat').hidden = true;
-  if (screen !== 'menu' && screen !== 'wait' && !$('pro').hidden && !SO.view?.pal) $('pro').hidden = true; if (!endOn()) $('like').hidden = true; for (const id of ['likeB', 'likeY', 'likeD', 'likeF', 'likeL']) $(id).hidden = !on || people().length < 2 || !Net.M?.pl.includes(Net.me);
+  if (screen !== 'menu' && screen !== 'wait' && !$('pro').hidden && !SO.view?.pal) $('pro').hidden = true; if (!endOn()) $('like').hidden = true; for (const id of ['likeB', 'likeY', 'likeD', 'likeF', 'likeL', 'likeT']) $(id).hidden = !on || people().length < 2 || !Net.M?.pl.includes(Net.me);
 }
 function chatUI() {
   if ($('chat').hidden) return; SO.unread = 0; const b = $('chatL'), draw = []; b.replaceChildren(...(SO.log.length ? SO.log : [{ sys: 1, s: '还没有人说话，打个招呼吧' }]).map(x => { if (x.sys) return tag('p', x.s, 'sys'); const e = tag('div', null, 'msg' + (x.id === Net.me ? ' me' : '')), k = document.createElement('canvas'), t = tag('div'); draw.push(() => drawFace(k, `p:${x.ch}:${x.id === Net.me ? 0 : 3}:0`, x.nm)); t.append(tag('small', x.nm), tag('span', x.s)); e.append(k, t); return e; })); b.scrollTop = 1e6; requestAnimationFrame(() => { draw.forEach(f => f()); b.scrollTop = 1e6; });
 }
 /* ---------- 赛后点赞 ---------- */
-const endOn = () => screen === 'duel' && !$('endBox').hidden || screen === 'bomb' && !$('bEnd').hidden || screen === 'party' && !$('yEnd').hidden || screen === 'find' && !solo && !$('fEnd').hidden || screen === 'ludo' && !solo && !$('lEnd').hidden;
+const endOn = () => screen === 'duel' && !$('endBox').hidden || screen === 'bomb' && !$('bEnd').hidden || screen === 'party' && !$('yEnd').hidden || screen === 'find' && !solo && !$('fEnd').hidden || screen === 'ludo' && !solo && !$('lEnd').hidden || screen === 'toy' && !solo && !$('tEnd').hidden;
 function likeUI() {
   const draw = []; $('likeL').replaceChildren(...people().filter(q => q.id !== Net.me).map(q => { const e = tag('div', null, 'fr'), k = document.createElement('canvas'), n = info(q.id), key = Net.M.id + q.id, done = SO.liked.has(key), t = tag('div', n.nm), c$ = readCard(q.p.pc), bt = tag('div', null, 'bt'); draw.push(() => drawFace(k, `p:${n.ch}:2:0`, n.nm)); t.append(tag('small', `${c$.lvl}级，获赞${c$.s.likes}`)); const b = btn(done ? '已点赞' : '点赞', 'y', () => { if (SO.liked.has(key)) return; SO.liked.add(key); SO.lk = [...SO.lk, [++SO.n, q.id, Net.M.id]].slice(-6); push(); Sfx.play('good'); likeUI(); }); b.disabled = done; bt.append(b); if (Cloud.token && c$.acct && !Pals.d?.list?.some(x => x.name === c$.acct)) bt.append(btn('加好友', 't', async () => { await Pals.act('add', c$.acct); toast($('frMsg').textContent); })); e.append(k, t, bt); return e; }));
   requestAnimationFrame(() => draw.forEach(f => f()));
@@ -72,4 +72,4 @@ $('proX').onclick = () => { if (CV.big) cvZoom(false); else $('pro').hidden = tr
 $('chatBtn').onclick = () => { $('chat').hidden = false; chatUI(); }; $('chatX').onclick = () => $('chat').hidden = true;
 $('chatF').onsubmit = e => { e.preventDefault(); if (sendChat($('chatI').value)) $('chatI').value = ''; };
 $('chatQ').replaceChildren(...QUICK.map(s => btn(s, '', () => sendChat(s))));
-for (const id of ['likeB', 'likeY', 'likeD', 'likeF', 'likeL']) $(id).onclick = () => { $('like').hidden = false; likeUI(); }; $('likeX').onclick = () => $('like').hidden = true; $('likeQ').replaceChildren(...QUICK.slice(2).map(s => btn(s, '', () => { if (sendChat(s)) toast(`你：${s}`); })));
+for (const id of ['likeB', 'likeY', 'likeD', 'likeF', 'likeL', 'likeT']) $(id).onclick = () => { $('like').hidden = false; likeUI(); }; $('likeX').onclick = () => $('like').hidden = true; $('likeQ').replaceChildren(...QUICK.slice(2).map(s => btn(s, '', () => { if (sendChat(s)) toast(`你：${s}`); })));
