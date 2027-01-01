@@ -2,7 +2,7 @@
 const DEN = { run: null, tab: clamp(+load('dtab', 0) | 0, 0, 3), from: 0, pick: [15, 19], ch: -1, rk: 0, all: 0, bd: {}, hit: 0 };
 const DMULT = [[15, ['mail', 'glass']], [16, ['magnet', 'ingot']], [17, ['broom', 'keg']], [18, ['kite', 'horn']]], DCOOP = [[19, ['horn', 'p3']], [20, ['f0', 'w5']]], DICON = Object.fromEntries([...DMULT, ...DCOOP]);
 const DTAP = [['黄圈', 0, '#ffe04a'], ['火花', 20, '#ff8a2b'], ['爱心', 60, '#ff5f8f'], ['金光', 120, '#ffcf3f']];   // 找到东西时的特效：名字、要几颗星
-const isDen = md => md >= 15, starSum = p => p.zs.reduce((a, v) => a + v, 0), lvOpen = (p, l) => l < 2 || p.zs[l - 2] > 0, lvNext = p => { const i = p.zs.findIndex(v => !v); return i < 0 ? 60 : i + 1; };
+const isDen = md => md >= 15 && md <= 20, starSum = p => p.zs.reduce((a, v) => a + v, 0), lvOpen = (p, l) => l < 2 || p.zs[l - 2] > 0, lvNext = p => { const i = p.zs.findIndex(v => !v); return i < 0 ? 60 : i + 1; };
 const dSec = ms => (ms / 1000).toFixed(1) + '秒', dBar = v => { const b = tag('div', null, 'bar'), i = tag('i'); i.style.width = clamp(v, 0, 1) * 100 + '%'; b.append(i); return b; };
 const goodCv = (ids, cls) => { const k = document.createElement('canvas'); if (cls) k.className = cls; requestAnimationFrame(() => k.isConnected && icon(k, (q, w, h) => { const s = h / 66; if (ids[1]) goodOn(q, GK[ids[1]], w / 2 + 13 * s, h / 2 + 7 * s, s * .62); goodOn(q, GK[ids[0]], w / 2 - (ids[1] ? 9 : 0) * s, h / 2 - (ids[1] ? 4 : 0) * s, s * (ids[1] ? .82 : 1)); })); return k; };
 /* ---------- 奖励 ---------- */
@@ -13,19 +13,19 @@ function fdPay(o) {   // 一局打完：累计找对多少、最高连击、零�
 const drawRingOn = p => p.zt >= 500;
 /* ---------- 单人：出题、计时、结算 ---------- */
 function denRun(m, l = 1) {
-  const day = dayNo(), L = m === 'lv' ? fdLevel(l) : null, S = { m, L, l, over: 0, w: 0, ok: 0, day, qs: L ? L.qs : m === 'day' ? fdDaily(day) : null, max: L ? L.sec : 75, left: L ? L.sec : 45, used: 0, base: 0, t0: 0, bad: 9, seed: 1 + rnd(1e6) }; DEN.run = S; DEN.from = 1; solo = true; Net.solo(); key = '';
+  const day = dayNo(), L = m === 'lv' ? fdLevel(l) : null, S = { m, L, l, over: 0, w: 0, ok: 0, day, qs: L ? L.qs : m === 'day' ? fdDaily(day) : null, max: L ? L.sec : 120, left: L ? L.sec : 65, used: 0, base: 0, t0: 0, bad: 9, seed: 1 + rnd(1e6) }; DEN.run = S; DEN.from = 1; solo = true; Net.solo(); key = '';
   const q = denQ(S, 1), P = { g: 6, o: q, r: 1, rs: S.qs?.length || 0, sn: 1, sd: q.seed, d: q.d, th: q.th, fe: -1, ph: 'ready', t: 2.4, pt: [0], gp: [0], dn: [0], pr: [0], out: [0], wr: [0], mx: [0], cd: [0], im: [0], tm: [0], cl: [], ce: [], en: 0, ek: 0, who: -1, hp: 0, hm: 0, ms: 0, cu: 0, sk: 0, sy: [], win: [], no: 1 };
   Net.M = { ...newM(1), id: 1 + rnd(1e6), ph: 'find', md: 15, bn: 0, pl: [Net.me], fd: P }; $('fMap').hidden = true; onM(Net.M);
 }
 function denQ(S, r) {
-  if (S.qs) return S.qs[r - 1]; const ks = r < 4 ? [1, 2, 4] : r < 8 ? [1, 2, 3, 4, 9, 11] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], pool = ks.filter(k => k !== S.lk); S.lk = pool[fdRng(S.seed + r * 31)() * pool.length | 0];
-  return { seed: S.seed + r * 7919, d: Math.min(10, .8 + r * .32), th: 1 + Math.floor((r - 1) / 5) % 6, fe: festNow()?.i ?? -1, kinds: [S.lk], rows: Math.min(40, 12 + r), trap: r > 14 ? 2 : r > 5 ? 1 : 0, gold: 1 };
+  if (S.qs) return S.qs[r - 1]; const ks = r < 4 ? [1, 2, 4] : r < 8 ? [1, 2, 3, 4, 9, 11, 14, 15, 18, 19] : FDK.slice(1).map((_, i) => i + 1), pool = ks.filter(k => k !== S.lk); S.lk = pool[fdRng(S.seed + r * 31)() * pool.length | 0];
+  return { seed: S.seed + r * 7919, d: Math.min(10, .8 + r * .32), th: 1 + Math.floor((r - 1) / 5) % 6, fe: festNow()?.i ?? -1, kinds: [S.lk], rows: Math.min(92, 34 + r * 3), trap: r > 14 ? 2 : r > 5 ? 1 : 0, gold: 1 };
 }
 function denTick(dt) {
   const P = fdNow(), S = DEN.run, V = FV; if (!S || !V) return;
   if (S.over) { if (P.ph === 'show' && Date.now() > S.over) { P.ph = 'end'; denEnd(); } return; }
   if (P.ph === 'ready') { P.t -= dt; if (P.t <= 0) { P.ph = 'play'; S.t0 = Date.now(); } return; } if (P.ph !== 'play') return;
-  if (V.done) { if (T - V.done < .6) return; S.ok++; if (S.m === 'end') denTime(3 + P.o.rows * .35); if (P.rs && P.r >= P.rs) return denStop(true); P.r++; const q = denQ(S, P.r); P.o = q; P.sn++; P.sd = q.seed; P.d = q.d; P.th = q.th; P.ph = 'ready'; P.t = S.m === 'day' ? 1.2 : 1.6; return; }
+  if (V.done) { if (T - V.done < .6) return; S.ok++; if (S.m === 'end') denTime(6 + P.o.rows * .3); if (P.rs && P.r >= P.rs) return denStop(true); P.r++; const q = denQ(S, P.r); P.o = q; P.sn++; P.sd = q.seed; P.d = q.d; P.th = q.th; P.ph = 'ready'; P.t = S.m === 'day' ? 1.2 : 1.6; return; }
   if (S.m === 'day') S.used = S.base + (Date.now() - S.t0) / 1000; else { S.left -= dt; if (S.left <= 0) { S.left = 0; return denStop(false); } }
   if ((S.L?.boss || S.m === 'end' && P.r > 6) && (S.bad -= dt) <= 0 && !V.fx) { S.bad = S.L ? 9 + rnd(4) : 15 + rnd(6); const k = [0, 1, 2, 4, 5, 3][rnd(S.L && S.L.ch < 2 ? 3 : 6)]; toast(`${S.L ? '妖怪' : '老鼠'}使坏：${FDCARD[k][0]}`); fdFx(k); }
 }
@@ -49,7 +49,7 @@ function denEnd() {
 }
 function denAgain() { const S = DEN.run; if (!S) return leave(); denRun(S.m, S.m === 'lv' && S.win ? Math.min(60, S.l + 1) : S.l); }
 /* ---------- 大厅 ---------- */
-function denOpen(tab) { if (tab != null) DEN.tab = tab; DEN.from = 1; DEN.run = null; show('den'); denUI(); }
+function denOpen(tab) { if (tab != null) DEN.tab = tab; DEN.from = 1; FLY.from = 0; DEN.run = null; show('den'); denUI(); }
 function denClose() { DEN.from = 0; Sfx.play('tap'); show('menu'); lobbyUI(); }
 const denTab = i => { DEN.tab = i; save('dtab', i); Sfx.play('tap'); denUI(); $('dBody').scrollTop = 0; };
 async function denGo(md, how) {   // 开一桌：和电脑练、开房间、快速加入
