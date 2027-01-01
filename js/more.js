@@ -8,7 +8,7 @@ let mdTab = -1; const MDG = ['对战', '聚会', '合作', '翻货', '棋盘', '
 function modeTabs(M) {
   const g = +$('modes').children[M.md | 0].dataset.g, cup = M.cup, run = cup && cup.r < CUP_N, n = people().length; if (!Net.host || mdTab < 0 || modeTabs.md !== M.md) mdTab = g; modeTabs.md = M.md;
   $('mdTabs').hidden = run || !Net.host || !!DEN.from && isDen(M.md) || !!FLY.from && isFly(M.md) || !!FUN.from && isFun(M.md) || !!HUB.from && isHh(M.md); $('modes').hidden = run; [...$('mdTabs').children].forEach((b, i) => { b.className = i === mdTab ? 'on' : ''; b.setAttribute('aria-pressed', i === mdTab); });
-  const best = solo ? [0, 8, 15] : n > 2 ? [7, 9, 12, 15, 17, 25] : [0, 6, 10, 15, 19, 25]; [...$('modes').children].forEach((b, i) => { b.hidden = +b.dataset.g !== mdTab || MODES[i].fest && !festOpen() && M.md !== i; b.dataset.b = best.includes(i) ? '1' : ''; }); cupUI(M);
+  const best = solo ? [0, 8, 15] : n > 2 ? [7, 9, 12, 15, 17, 25, 39] : [0, 6, 10, 15, 19, 25, 37]; [...$('modes').children].forEach((b, i) => { b.hidden = +b.dataset.g !== mdTab || MODES[i].fest && !festOpen() && M.md !== i; b.dataset.b = best.includes(i) ? '1' : i > 32 ? '2' : ''; }); { const q = $('modes'), b = q.children[M.md | 0], k = M.md + '|' + mdTab; if (modeTabs.k !== k && !b.hidden && b.offsetHeight) { modeTabs.k = k; if (q.scrollHeight > q.clientHeight + 4) q.scrollTop = b.offsetTop - q.offsetTop - q.clientHeight / 2; } } cupUI(M);
 }
 $('mdTabs').replaceChildren(...MDG.map((n, i) => btn(n, '', () => { mdTab = i; Sfx.play('tap'); dom(); })));
 /* ---------- 锦标赛 ---------- */

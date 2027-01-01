@@ -37,6 +37,6 @@ function festNow(d = new Date()) {   // {i, key, left}；同一次节日 key 不
 const festOpen = (d = new Date()) => !!festNow(d) || d.getDay() % 6 === 0;   // 周末也开
 const festName = () => { const f = festNow(); return f ? FESTS[f.i][0] : '周末狂欢'; };
 // 锦标赛：三场不同的模式，按名次给分
-const CUP_PT = [10, 7, 5, 3, 2, 1], CUP_N = 3, CUP_POOL = [0, 1, 2, 3, 5, 7, 8, 9, 10, 11];
-const cupDraw = () => { const p = CUP_POOL.slice().sort(() => Math.random() - .5), a = p.find(x => x < 7), b = p.find(x => x >= 7); return [a, b, p.find(x => x !== a && x !== b)].sort(() => Math.random() - .5); };
+const CUP_PT = [10, 7, 5, 3, 2, 1], CUP_N = 3, CUP_POOL = [0, 1, 2, 3, 5, 7, 8, 9, 10, 11, 33, 34, 35, 36, 37, 38, 39, 40, 41];
+const cupDraw = () => { const p = CUP_POOL.slice().sort(() => Math.random() - .5), a = p.find(x => x < 7 || x > 32), b = p.find(x => x >= 7 && x < 12); return [a, b, p.find(x => x !== a && x !== b)].sort(() => Math.random() - .5); };
 const tidyCup = q => { if (!q || !Array.isArray(q.q) || q.q.length !== CUP_N || !q.q.every(x => CUP_POOL.includes(x))) return null; const p = {}; for (const [k, v] of Object.entries(q.p || {}).slice(0, 12)) p[String(k).slice(0, 40)] = [clamp(Math.floor(+v?.[0]) || 0, 0, 99), String(v?.[1] ?? '').replace(/[\p{C}<>]/gu, '').slice(0, 8), clamp(Math.floor(+v?.[2]) || 0, 0, 5)]; return { r: clamp(Math.floor(+q.r) || 0, 0, CUP_N), q: q.q.slice(), p, id: Math.floor(+q.id) || 0 }; };
