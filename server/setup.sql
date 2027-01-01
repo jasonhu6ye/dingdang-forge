@@ -337,7 +337,7 @@ begin
   if me is null then return '{"err":"auth"}'; end if;
   return (with s as (select u.id, u.name, case p_kind
       when 'ze' then case when u.data #>> '{profile,ze}' ~ '^\d{1,4}$' then (u.data #>> '{profile,ze}')::int else 0 end
-      when 'zs' then (select coalesce(sum(least(x.v::int, 3)), 0)::int from jsonb_array_elements_text(case when jsonb_typeof(u.data #> '{profile,zs}') = 'array' then u.data #> '{profile,zs}' else '[]' end) with ordinality x(v, i) where x.v ~ '^\d$' and x.i <= 60)
+      when 'zs' then (select coalesce(sum(least(x.v::int, 3)), 0)::int from jsonb_array_elements_text(case when jsonb_typeof(u.data #> '{profile,zs}') = 'array' then u.data #> '{profile,zs}' else '[]' end) with ordinality x(v, i) where x.v ~ '^\d$' and x.i <= 120)
       else case when u.data #>> '{profile,zd,0}' = p_day::text and u.data #>> '{profile,zd,1}' ~ '^\d{4,7}$' then (u.data #>> '{profile,zd,1}')::int else 0 end end as v from forge.users u),
     r as (select s.*, rank() over (order by case when p_kind = 'zd' then s.v else -s.v end) as k from s where s.v > 0)
     select jsonb_build_object('me', (select k from r where id = me), 'list', (select coalesce(jsonb_agg(jsonb_build_object('name', t.name, 'v', t.v, 'k', t.k) order by t.k, t.name), '[]') from (select * from r order by k, name limit 50) t)));
