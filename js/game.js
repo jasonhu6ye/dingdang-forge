@@ -29,8 +29,8 @@ const MODES = [
   { n: '组队翻货', d: '两队对抗，队友分头找', b: 1, s: 120, cap: 6, who: '4到6人', h: '分成红蓝两队，每队一堆货，队友分头找，进度算在一起。先找齐的队每人加30分，两队总分比高低。共5单，最后一单双倍。' },
   { n: '你说我找', d: '一个人描述，其他人找，合作过关', b: 1, s: 120, cap: 4, who: '2到4人', h: '轮流当掌柜。掌柜只看得到要找什么，用词告诉大家它是什么样，不能说名字。其他人只看得到货堆，点错扣2秒。平均每回合找到3件就过关，最高三颗星。' },
   { n: '翻仓打妖王', d: '一起找齐东西，丢过去打妖王', b: 1, s: 120, cap: 4, who: '1到4人', h: '大家一起翻一堆货，找齐就丢过去打妖王一下，找得快打两下。妖王会不停使坏。10单内把它打跑就赢，三次没找齐就输。' },
-  { n: '口袋快速局', d: '敲装备走棋，敲到+几走几格', b: 1, s: 120, cap: 4, who: '2到4人', h: '不掷骰子，改敲装备：敲到+几就走几格，敲碎了这回合不走。+4能起飞，+7走完再敲一件。口袋能装3件道具，飞机先全部到家的人赢。' },
-  { n: '口袋经典局', d: '没有道具，每人三架飞机', b: 1, s: 120, cap: 4, who: '2到4人', h: '没有道具，也没有突发事件。每人3架飞机，敲到+5才能起飞，其他规则和快速局一样，一局长一些。' }
+  { n: '口袋快速局', d: '敲装备走棋，敲到+几走几格', b: 1, s: 120, cap: 4, who: '2到4人', h: '不掷骰子，改敲装备：每回合最多敲5下，敲到+几走几格，碎了不走。+4能起飞，+6走完再来一件。口袋能装3件道具，飞机先全部到家的人赢。' },
+  { n: '口袋经典局', d: '没有道具，每人三架飞机', b: 1, s: 120, cap: 4, who: '2到4人', h: '没有道具，也没有突发事件。小地图每人3架飞机，大地图2架，其他规则和快速局一样，一局长一些。' }
 ];
 const capOf = md => MODES[md]?.cap || (MODES[md]?.coop ? 4 : 6), capM = M => M?.rk ? RANK_N : capOf(M?.md);   // 各模式最多几个人
 // 百炼塔：单人闯关，每层在限定胚子和时间内敲出目标等级；每逢5的倍数是失败必碎的险关
@@ -183,7 +183,7 @@ function push() {
   const b = Net.host ? Object.fromEntries(Object.entries(bots).map(([k, v]) => [k, v.pub])) : null;
   const M = Net.M, B = Net.host && M?.ph === 'bomb' && M.bm; if (B) Net.M = { ...M, bm: packBomb(B) }; const Y = Net.host && M?.ph === 'party' && M.py; if (Y) Net.M = { ...M, py: packParty(Y) }; const Z = Net.host && M?.ph === 'find' && M.fd; if (Z && !solo) Net.M = { ...M, fd: packFind(Z) }; const W = Net.host && M?.ph === 'ludo' && M.lu; if (W && !solo) Net.M = { ...M, lu: packLudo(W) }; const be = M?.ph === 'party' ? YV?.be : BV?.be;
   Net.send({ nm: nick(), ch: hero, ba: BV?.ba && M?.ph === 'bomb' ? BV.ba : null, be: be?.[0] ? be : null, pa: M?.ph === 'party' && YV?.pa ? YV.pa : null, fa: M?.ph === 'find' && FV?.fa ? FV.fa : null, ...(M?.ph === 'ludo' && LV ? { la: LV.la, lb: LV.lb, le: LV.le } : { la: null, lb: null, le: null }), a: C?.a.length ? C.a : null, s: F?.pub || null, b, ...soState() });
-  if (B || Y || Z) Net.M = M;   // 广播取整后的时间，自己留精确的
+  if (B || Y || Z || W) Net.M = M;   // 广播取整后的时间，自己留精确的
 }
 
 /* ---------- 强化 ---------- */
@@ -370,7 +370,7 @@ function dom() {
   const M = Net.M; if (!M || screen === 'menu') return;
   if (screen === 'wait') {
     rankWait(M); modeTabs(M); [...$('modes').children].forEach((b, i) => { b.className = i === (M.md | 0) ? 'on' : ''; b.disabled = !Net.host; b.setAttribute('aria-pressed', i === (M.md | 0)); }); setText('mdD', mode().d);
-    const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; $('frInv').hidden = !window.DD_CLOUD || !Cloud.token; if (!$('frInv').hidden && waitCode !== Net.code) { waitCode = Net.code; Pals.poll(); } waitPals(); const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co || M.cup?.r > 0 && M.cup.r < CUP_N; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : mode().cup ? '开始锦标赛' : M.cup ? '开始这一场' : isDen(M.md) ? '开始翻货' : isFly(M.md) ? '开始下棋' : '开始锻造'); $('wait').classList.toggle('dnw', isDen(M.md)); $('wait').classList.toggle('flw', isFly(M.md)); $('ncBtn').hidden = !isDen(M.md) || M.md > 18; $('ncBtn').disabled = !Net.host; setText('ncBtn', M.nc ? '捣乱牌：关，纯比眼力' : '捣乱牌：开');
+    const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; $('frInv').hidden = !window.DD_CLOUD || !Cloud.token; if (!$('frInv').hidden && waitCode !== Net.code) { waitCode = Net.code; Pals.poll(); } waitPals(); const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co || M.cup?.r > 0 && M.cup.r < CUP_N; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : mode().cup ? '开始锦标赛' : M.cup ? '开始这一场' : isDen(M.md) ? '开始翻货' : isFly(M.md) ? '开始下棋' : '开始锻造'); $('wait').classList.toggle('dnw', isDen(M.md)); $('wait').classList.toggle('flw', isFly(M.md)); $('ncBtn').hidden = !isFly(M.md) && (!isDen(M.md) || M.md > 18); $('ncBtn').disabled = !Net.host; setText('ncBtn', isFly(M.md) ? `地图：${FYMAP[clamp(M.mp | 0, 0, 2)][0]}，共${FYMAP[clamp(M.mp | 0, 0, 2)][1]}格` : M.nc ? '捣乱牌：关，纯比眼力' : '捣乱牌：开');
     setText('botN', `电脑对手 ${roster(M).filter(isBot).length} 个`); $('start').disabled = n < 2 && !co && !isDen(M.md) && !isFly(M.md); $('bm').disabled = !M.bn; $('bp').disabled = n >= capOf(M.md);
     setText('waitNote', Net.host && co ? (n < 2 ? '一个人也能开，朋友可以随时进来帮忙' : `${n} 位合伙人就位`) : Net.host && (isDen(M.md) || isFly(M.md)) ? `${n}人就位，${mode().who}，人不够由电脑补` : Net.host ? (n < 2 ? '等朋友进来，或者加个电脑对手' : `${n} 人就位，随时可以开锤`) : '等房主开始');
   }
