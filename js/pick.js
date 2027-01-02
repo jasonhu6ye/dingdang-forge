@@ -1,7 +1,7 @@
 // 选模式：常用页（收藏、最近玩过、按人数推荐）、随机来一局、动画教学。页面在等候室里，规则窗口是 #rule。
 const PKT = 7, PKMAX = 9;   // “常用”是第8个标签，收藏最多9个
-const PKFIT = [[0, 8, 33, 40, 15, 41], [0, 34, 35, 37, 15, 23], [7, 34, 39, 15, 17, 25], [7, 42, 39, 12, 17, 26], [25, 26, 28]];   // 1人、2人、3到4人、5到6人、7到8人
-const pkMin = i => i === 42 ? 4 : +(/^(\d)/.exec(MODES[i].who || '')?.[1] || 2);
+const PKFIT = [[0, 8, 33, 40, 15, 41], [0, 34, 35, 37, 15, 23], [7, 34, 39, 15, 17, 43], [7, 42, 39, 12, 17, 26], [25, 26, 28]];   // 1人、2人、3到4人、5到6人、7到8人
+const pkMin = i => i > 41 ? 4 : +(/^(\d)/.exec(MODES[i].who || '')?.[1] || 2);
 const pkOk = (i, n) => { const m = MODES[i]; return !!m && !m.hide && (!m.fest || festOpen()) && capOf(i) >= n; };
 const pkFit = n => PKFIT[n < 2 ? 0 : n < 3 ? 1 : n < 5 ? 2 : n < 7 ? 3 : 4].filter(i => pkOk(i, n));
 const pkRead = () => { try { const a = JSON.parse(load('recent', '[]')); return Array.isArray(a) ? a.filter(i => MODES[i] && !MODES[i].hide) : []; } catch (e) { return []; } };

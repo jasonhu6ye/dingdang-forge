@@ -250,7 +250,7 @@ function drawHero(c, i, o = {}) {
 // 锤子外观：[解锁等级, 名字, 锤头色, 亮面, 光]，只换外观不加成功率
 const HAMMERS = [[1, '铁锤', '#5d6b82', '#93a5bd', ''], [3, '铜锤', '#c4703a', '#f0b07a', ''], [5, '冰晶锤', '#4fb4e8', '#c8f2ff', '#aeeaff'], [8, '黄金锤', '#f0b000', '#fff0a0', '#ffe27a'], [12, '神焰锤', '#d8302a', '#ffb03a', '#ff8a3a']];
 function drawMallet(c, i = 0) {
-  const h = HAMMERS[i]; if (h[4]) { c.globalAlpha *= .45; ell(c, h[4], 0, 51, 0, 32, 38); c.globalAlpha /= .45; }
+  if (i >= 100) return skinMallet(c, i - 100);   const h = HAMMERS[i]; if (h[4]) { c.globalAlpha *= .45; ell(c, h[4], 0, 51, 0, 32, 38); c.globalAlpha /= .45; }
   box(c, '#a5673a', 4.5, -14, -5, 62, 10, 4); box(c, h[2], 4.5, 36, -23, 30, 46, 7); box(c, h[3], 0, 40, -18, 7, 36, 3);
 }
 function drawProp(c, k) {   // 34x34 的道具图标

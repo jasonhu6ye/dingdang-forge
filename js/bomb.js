@@ -92,7 +92,7 @@ function bombEvt() {   // 新事件变成动画
 }
 function bombReveal() {
   const V = BV, s = V.st, S = stagePos('bStage'); V.st = null; V.lv = s.k === 'break' ? s.v : s.v; const mine = s.id === Net.me;
-  if (s.k === 'up') { const big = s.v >= 7; Sfx.play(big ? 'perfect' : 'good'); V.faces[s.id] = ['happy', 1]; spark(S.x, S.y, big ? 34 : 14, ELEMS[tierOf(s.v)].c); const [a, b, g] = s.g; pops.push({ s: a ? `+${a + b + g}分` : '成功！', t: 0, big: big || g, fill: '#ffe04a' });
+  if (s.k === 'up') { const big = s.v >= 7; Sfx.play(big ? 'perfect' : 'good'); V.faces[s.id] = ['happy', 1]; (s.id === Net.me ? hitFx(S.x, S.y, big, ELEMS[tierOf(s.v)].c) : spark(S.x, S.y, big ? 34 : 14, ELEMS[tierOf(s.v)].c)); const [a, b, g] = s.g; pops.push({ s: a ? `+${a + b + g}分` : '成功！', t: 0, big: big || g, fill: '#ffe04a' });
     if (g) { news = { s: `${bName(s.id)}第一个敲到+${s.v}，冲关多得${g}分`, t: 0 }; Sfx.play('perfect'); } else if (b > 1) news = { s: `${bName(s.id)}连中${bX(bomb(), s.id)[0]}锤，多得${b}分`, t: 0 };
     if (s.v >= 20) { news = { s: `${bName(s.id)}敲到+20，独赢这回合！`, t: 0 }; pops.push({ s: '独赢！', t: 0, big: 1, fill: '#ff9df0', col: '#8a1f86' }); Sfx.play('win'); } }
   else if (s.k === 'down') { Sfx.play('miss'); V.faces[s.id] = ['hit', 1]; pops.push({ s: '退级！', t: 0, fill: '#9fd3ff', col: '#1b4fb0' }); }
@@ -107,7 +107,7 @@ function drawBomb(dt) {
   V.sl = Math.min(1, V.sl + dt * 2.6); const e = 1 - (1 - V.sl) ** 3, W = Math.min(VW, 620), h = V.hid, face = id => { const f = V.faces[id]; if (f && (f[1] -= dt) > 0) return f[0]; return st && id === h ? 'angry' : risk > .3 ? 'hit' : 'ok'; };
   if (V.sl < 1 && V.from) { c.save(); c.globalAlpha = 1 - e; station({ ...S, x: S.x - e * W }, info(V.from).ch, { ham: -.9, face: 'happy', i: 1 }); c.restore(); }
   const item = !V.boom && h ? { t: V.w, lv: V.lv } : null, x = S.x + (1 - e) * W * .9;
-  if (h && B.ph !== 'end') station({ ...S, x }, info(h).ch, { cur: V.sl >= 1 ? item : null, ham, heat: Math.max(heat, risk * .35), wob: wob + (risk > .2 && !st ? Math.sin(T * 40) * risk * 5 : 0), face: face(h), mallet: h === Net.me ? hammer() : 0 });
+  if (h && B.ph !== 'end') station({ ...S, x }, info(h).ch, { cur: V.sl >= 1 ? item : null, ham, heat: Math.max(heat, risk * .35), wob: wob + (risk > .2 && !st ? Math.sin(T * 40) * risk * 5 : 0), face: face(h), mallet: malletOf(h) });
   if (V.sl < 1 && item) { const y = S.y - 22 * u - Math.sin(e * Math.PI) * 95 * u; c.save(); c.translate(S.x + (1 - e) * W * (V.from ? -.35 : 0), y); c.rotate(e * TAU); c.scale(u * 1.35, u * 1.35); c.translate(-43, 0); drawWeapon(c, V.w, tierOf(V.lv)); c.restore(); }
   if (item && V.sl >= 1 && B.ph !== 'end') {   // 引线：越危险烧得越旺
     const fx0 = S.x + 62 * u, fy = S.y - 42 * u; c.strokeStyle = INK; c.lineWidth = 6 * u; c.lineCap = 'round'; const ln = () => { c.beginPath(); c.moveTo(fx0 - 14 * u, fy + 12 * u); c.quadraticCurveTo(fx0 - 4 * u, fy - 20 * u, fx0 + 16 * u, fy - 12 * u); c.stroke(); }; ln(); c.strokeStyle = '#d9b98a'; c.lineWidth = 2.6 * u; ln(); c.save(); c.translate(fx0 + 16 * u, fy - 8 * u); flame(c, 0, 0, u * (.26 + risk * .75), T * 1.6); c.restore();

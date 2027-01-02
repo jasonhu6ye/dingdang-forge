@@ -7,22 +7,24 @@ const FYITEM = [['定级锤', '直接变成+1到+6里你想要的，不能再敲
 const FYEV = [['台风', '外圈的飞机全部退2格'], ['顺风', '外圈的飞机全部往前2格'], ['空投', '三个格子上掉下了道具']];
 const FYDUR = { 1: .42, 3: .5, 4: .5, 5: .55, 6: .95, 7: .4, 8: 1.7, 9: 1.1, 10: .5 };   // 每种动画多少秒，走路另算
 const fyAbs = (P, i, p) => (P.co[i] * fyQ(P) + p) % fyRing(P), fyTint = a => (a + 1) % 4, fySeat = (P, q) => Math.floor(q / P.k), fyOwn = (P, i) => Array.from({ length: P.k }, (_, j) => i * P.k + j);
+// 组队局：第1、3位一队，第2、4位一队。队友之间不撞，叠在一起也算两架；自己全到家后接着帮队友走
+const fyMate = (P, i, j) => i === j || !!P.tm && (i + j) % 2 === 0, fySide = (P, i) => P.tm ? i % 2 : i, fyHome = (P, i) => fyOwn(P, i).every(q => P.pl[q] === FYEND), fyFleet = (P, i) => P.tm && fyHome(P, i) ? fyOwn(P, (i + 2) % 4) : fyOwn(P, i), fyWon = (P, i) => fyHome(P, i) && (!P.tm || fyHome(P, (i + 2) % 4));
 const fyLog = (P, ...e) => { P.lg.push([++P.en, ...e]); if (P.lg.length > 24) P.lg.shift(); };
 const fyLen = e => e[1] === 1 && e[3] === 2 ? .95 : e[1] === 2 ? e[3] === 0 || e[3] === 3 ? .1 + Math.abs(e[5] - e[4]) * .15 : e[3] === 2 ? .8 : .38 : FYDUR[e[1]] || 0;
 const fyKey = (P, i) => { const a = fyOwn(P, i).map(q => P.pl[q]); return a.filter(p => p === FYEND).length * 1000 + a.reduce((s, p) => s + Math.max(0, p + 1), 0); };   // 排名：先比到家的架数，再比走了多远
 const fyLast = (P, i) => P.co.every((_, j) => j === i || fyKey(P, j) >= fyKey(P, i));
-function fyNew(g, n, lv = 1, m = 0) {
+function fyNew(g, n, lv = 1, m = 0, tm = 0) {
   const k = n === 2 || g && !m ? 3 : 2, co = n === 2 ? [0, 2] : n === 3 ? [0, 1, 2] : [0, 1, 2, 3], z = () => Array(n).fill(0), c = rnd(n);
-  return { g, k, co, lv, m, r: 1, f: c, c, sn: 1, ph: 'roll', t: FYTURN, w: 1.6, n: 1, hc: 0, wt: rnd(6), xt: 0, fx: 0, sf: 0, nx: z(), iu: 0, ad: 0, pl: Array.from({ length: n * k }, (_, q) => q % k ? -1 : 0), sh: Array(n * k).fill(0), pk: co.map(() => g ? [] : [fyDraw(null, 0)]), im: z(), ps: z(), af: z(), bp: z(), ht: z(), bk: [], dr: [], en: 0, lg: [], win: -1 };
+  return { g, k, co, lv, m, tm, r: 1, f: c, c, sn: 1, ph: 'roll', t: FYTURN, w: 1.6, n: 1, hc: 0, wt: rnd(6), xt: 0, fx: 0, sf: 0, nx: z(), iu: 0, ad: 0, pl: Array.from({ length: n * k }, (_, q) => q % k ? -1 : 0), sh: Array(n * k).fill(0), pk: co.map(() => g ? [] : [fyDraw(null, 0)]), im: z(), ps: z(), af: z(), bp: z(), ht: z(), bk: [], dr: [], en: 0, lg: [], win: -1 };
 }
 function fyDraw(P, i) {   // 抽一件道具，落后的人更容易抽到定级锤和换位
   const last = P && fyLast(P, i), w = FYITEM.map((x, k) => x[2] * (last && (k === 0 || k === 6) ? 2.5 : 1)); if (!P) w[6] = w[8] = w[9] = 0; let v = Math.random() * w.reduce((a, b) => a + b, 0), k = 0; while ((v -= w[k]) > 0 && k < 9) k++; return k;
 }
-function fyGive(P, i, k) { if (P.g) return; if (P.pk[i].length > 2) return; k ??= fyDraw(P, i); P.pk[i].push(k); fyLog(P, 5, i, k); }
-const fyAt = (P, a, i) => P.pl.map((p, q) => q).filter(q => fySeat(P, q) !== i && P.pl[q] >= 0 && P.pl[q] < fyRing(P) && fyAbs(P, fySeat(P, q), P.pl[q]) === a);   // 某格上别人的飞机
-const fyWall = (P, a, i) => { const o = fyAt(P, a, i).map(q => fySeat(P, q)); return o.some((s, k) => o.indexOf(s) !== k); };   // 别人叠起来的两架，撞不动
+function fyGive(P, i, k) { if (P.g || P.pz) return; if (P.pk[i].length > 2) return; k ??= fyDraw(P, i); P.pk[i].push(k); fyLog(P, 5, i, k); }
+const fyAt = (P, a, i) => P.pl.map((p, q) => q).filter(q => !fyMate(P, i, fySeat(P, q)) && P.pl[q] >= 0 && P.pl[q] < fyRing(P) && fyAbs(P, fySeat(P, q), P.pl[q]) === a);   // 某格上别人的飞机
+const fyWall = (P, a, i) => { const o = fyAt(P, a, i).map(q => fySide(P, fySeat(P, q))); return o.some((s, k) => o.indexOf(s) !== k); };   // 别人叠起来的两架，撞不动
 function fyBump(P, q, a) {
-  const i = fySeat(P, q), o = fyAt(P, a, i); let n = 0; for (const v of o) { const s = fySeat(P, v); if (o.filter(x => fySeat(P, x) === s).length > 1) continue; if (P.sh[v]) { P.sh[v] = 0; fyLog(P, 4, v); continue; } P.pl[v] = -1; P.bp[i]++; P.ht[s]++; n++; fyLog(P, 3, v, q); fyGive(P, s); } return n;
+  const i = fySeat(P, q), o = fyAt(P, a, i); let n = 0; for (const v of o) { const s = fySeat(P, v); if (o.filter(x => fySide(P, fySeat(P, x)) === fySide(P, s)).length > 1) continue; if (P.sh[v]) { P.sh[v] = 0; fyLog(P, 4, v); continue; } P.pl[v] = -1; P.bp[i]++; P.ht[s]++; n++; fyLog(P, 3, v, q); fyGive(P, s); } return n;
 }
 function fyLand(P, q) {   // 停下来：撞机、捡道具
   const p = P.pl[q], i = fySeat(P, q); if (p >= fyRing(P)) return 0; const a = fyAbs(P, i, p), n = fyBump(P, q, a); if (!P.g) { const d = P.dr.indexOf(a); if (d >= 0) { P.dr.splice(d, 1); fyGive(P, i); } else if (fyBags(P).includes(a)) fyGive(P, i); } return n;
@@ -39,15 +41,15 @@ function fyMove(P, q, n) {   // 走 n 格，返回撞回去几架
   return hit;
 }
 function fyCan(P, i, d) {   // 这个等级能动哪几架；停机坪里的、叠在一起的只算一架
-  const seen = new Set(); return fyOwn(P, i).filter(q => { const p = P.pl[q]; if (p === FYEND || p < 0 && d < fyUpAt(P) || d < 1 || seen.has(p)) return false; seen.add(p); return true; });
+  const seen = new Set(); return fyFleet(P, i).filter(q => { const p = P.pl[q]; if (p === FYEND || p < 0 && d < fyUpAt(P) || d < 1 || seen.has(p)) return false; seen.add(p); return true; });
 }
-const fyOut = (P, v, i) => v >= 0 && v < P.pl.length && fySeat(P, v) !== i && P.pl[v] >= 0 && P.pl[v] < fyRing(P);
+const fyOut = (P, v, i) => v >= 0 && v < P.pl.length && !fyMate(P, i, fySeat(P, v)) && P.pl[v] >= 0 && P.pl[v] < fyRing(P);
 function fyTargets(P, i, k) {   // 道具能用在哪：返回 [x, y] 的列表，空的就是现在用不了
-  const own = fyOwn(P, i), foe = P.pl.map((_, q) => q).filter(q => fyOut(P, q, i) && !P.im[fySeat(P, q)]);
+  const own = fyFleet(P, i), foe = P.pl.map((_, q) => q).filter(q => fyOut(P, q, i) && !P.im[fySeat(P, q)]);
   if (k === 0) return [1, 2, 3, 4, 5, 6].filter(d => fyCan(P, i, d).length).map(d => [d, 0]); if (k === 1) return P.fx || P.n > 9 ? [] : [[0, 0]]; if (k === 2) return [[0, 0]]; if (k === 3) return own.filter(q => P.pl[q] >= 0 && P.pl[q] < fyRing(P) && !P.sh[q]).map(q => [q, 0]); if (k === 4) return own.filter(q => P.pl[q] < 0).slice(0, 1).map(q => [q, 0]);
-  if (k === 5) return foe.filter(q => P.pl[q] > 0).map(q => [q, 0]); if (k === 6) return own.filter(q => P.pl[q] >= 0 && P.pl[q] < fyRing(P)).flatMap(q => foe.map(v => [q, v]));
+  if (k === 5) return foe.filter(q => P.pl[q] > 0).map(q => [q, 0]); if (k === 6) return fyOwn(P, i).filter(q => P.pl[q] >= 0 && P.pl[q] < fyRing(P)).flatMap(q => foe.map(v => [q, v]));
   if (k === 7) return P.bk.length > 3 ? [] : [...Array(fyRing(P)).keys()].filter(a => !P.bk.includes(a) && !P.pl.some((p, q) => p >= 0 && p < fyRing(P) && fyAbs(P, fySeat(P, q), p) === a)).map(a => [a, 0]);
-  if (k === 8) return P.pl.some((p, q) => fyOut(P, q, i) && p > 0) ? [[0, 0]] : []; return P.pk.map((a, j) => j).filter(j => j !== i && P.pk[j].length).map(j => [j, 0]);
+  if (k === 8) return P.pl.some((p, q) => fyOut(P, q, i) && p > 0) ? [[0, 0]] : []; return P.pk.map((a, j) => j).filter(j => !fyMate(P, i, j) && P.pk[j].length).map(j => [j, 0]);
 }
 function fyUse(P, i, slot, x, y) {   // 用道具，成功返回 true
   const k = P.pk[i]?.[slot]; if (k == null || P.iu || P.ph !== 'roll' || !fyTargets(P, i, k).some(t => t[0] === x && t[1] === y)) return false; P.pk[i].splice(slot, 1); P.iu = 1; fyLog(P, 6, i, k, k === 6 ? y : x); const set = (q, p) => { P.pl[q] = p; fyLog(P, 7, q, p); };
@@ -57,7 +59,7 @@ function fyUse(P, i, slot, x, y) {   // 用道具，成功返回 true
   P.sn++; P.t = Math.max(P.t, 9); return true;
 }
 function fyPiece(P) {   // 换一件新的胚子来敲：上回碎了从+2开始，两回合没起飞就从能起飞的等级开始
-  const i = P.c, own = fyOwn(P, i), low = fyUpAt(P), sure = P.ps[i] > 1 && !own.some(q => P.pl[q] >= 0 && P.pl[q] < FYEND); P.n = sure ? low : 1 + P.nx[i]; P.nx[i] = P.hc = P.fx = P.sf = P.ad = 0; P.wt = (P.wt + 1 + rnd(5)) % 6; P.sn++; P.t = FYTURN;
+  const i = P.c, own = fyFleet(P, i), low = fyUpAt(P), sure = P.ps[i] > 1 && !own.some(q => P.pl[q] >= 0 && P.pl[q] < FYEND); P.n = sure ? low : 1 + P.nx[i]; P.nx[i] = P.hc = P.fx = P.sf = P.ad = 0; P.wt = (P.wt + 1 + rnd(5)) % 6; P.sn++; P.t = FYTURN;
 }
 function fyNext(P) {
   const n = P.co.length, i = P.c; if (P.im[i]) P.im[i]--; P.iu = P.xt = P.bx = 0; P.c = (i + 1) % n; if (P.c === P.f) { P.r++; if (!P.g && P.r % 6 === 0) fyEvent(P); } fyPiece(P);
@@ -68,19 +70,19 @@ function fyEvent(P) {
 }
 function fyStrike(P) {   // 敲一锤
   const i = P.c, n = P.n; if (P.fx || n >= FYTOP || P.hc >= FYHITS) return false; P.hc++; P.sn++; P.t = Math.max(P.t, 6); const ok = Math.random() * 100 < FYUP[n], bad = !ok && !P.sf && Math.random() < FYCR[n]; P.n = ok ? n + 1 : bad ? 0 : Math.max(1, n - 1); fyLog(P, 1, i, ok ? 1 : bad ? 2 : 0, P.n);
-  if (bad || P.hc >= FYHITS && !fyCan(P, i, P.n).length) { P.nx[i] = bad ? 1 : 0; if (!fyOwn(P, i).some(q => P.pl[q] >= 0 && P.pl[q] < FYEND)) P.ps[i]++; if (P.bx) { P.bx = 0; fyPiece(P); } else fyNext(P); } return true;
+  if (bad || P.hc >= FYHITS && !fyCan(P, i, P.n).length) { P.nx[i] = bad ? 1 : 0; if (!fyFleet(P, i).some(q => P.pl[q] >= 0 && P.pl[q] < FYEND)) P.ps[i]++; if (P.bx) { P.bx = 0; fyPiece(P); } else fyNext(P); } return true;
 }
 function fyPick(P, q) {   // 出发
   const i = P.c, n = P.n; if (n < 1 || !fyCan(P, i, n).includes(q)) return false; P.ps[i] = 0; let hit = fyMove(P, q, n); if (P.ad) { if (P.pl[q] < FYEND) hit += fyMove(P, q, P.ad); P.ad = 0; }
-  if (fyOwn(P, i).every(v => P.pl[v] === FYEND)) { P.win = i; P.ph = 'end'; P.sn++; return true; } const big = n >= FYMORE && !P.xt; if (big) P.xt = 1; const more = big || hit || P.bx; P.bx = 0; more ? fyPiece(P) : fyNext(P); return true;
+  if (fyWon(P, i)) { P.win = i; P.ph = 'end'; P.sn++; return true; } const big = n >= FYMORE && !P.xt; if (big) P.xt = 1; const more = big || hit || P.bx; P.bx = 0; more ? fyPiece(P) : fyNext(P); return true;
 }
 /* ---------- 电脑对手：0 简单，1 普通，2 厉害 ---------- */
 const fyCopy = P => ({ ...P, nx: [...P.nx], pl: [...P.pl], sh: [...P.sh], pk: P.pk.map(a => [...a]), im: [...P.im], ps: [...P.ps], bp: [...P.bp], ht: [...P.ht], bk: [...P.bk], dr: [...P.dr], lg: [], en: 0 });
 function fyWorth(P, i, sharp) {   // 局面对某人有多好
   const G = fyRing(P), E = fyLast$(P), one = j => { let s = P.pk[j].length * 2.5; for (const q of fyOwn(P, j)) { const p = P.pl[q]; if (p < 0) { s -= 7; continue; } s += p === FYEND ? E + 9 : p + (p >= G ? 5 : 0); if (p >= G) continue; const a = fyAbs(P, j, p); if (p < G - 4 && p % 4 === 3) s += .5; if (P.sh[q]) { s += 3; continue; } if (!sharp || fyOwn(P, j).some(v => v !== q && P.pl[v] === p)) continue; let r = 0; P.pl.forEach((e, v) => { const o = fySeat(P, v); if (o === j || e >= G) return; const g = (a - fyAbs(P, o, Math.max(0, e)) + G) % G; if (e < 0) { if (!g) r += .33; } else if (g > 0 && g < 7 && e + g < G) r += .17; else if (g > 4 && g < 11 && (e + g) % 4 === 3 && e + g < G) r += .14; }); s -= Math.min(.8, r) * (p + 8) * .7; } return s; };
-  let v = one(i) * 1.15; P.co.forEach((_, j) => { if (j !== i) v -= one(j) / (P.co.length - 1); }); return v;
+  let v = one(i) * 1.15; if (P.tm) v += one((i + 2) % 4) * .95; P.co.forEach((_, j) => { if (!fyMate(P, i, j)) v -= one(j) / (P.tm ? 2 : P.co.length - 1); }); return v;
 }
-function fyTry(P, i, q, d, sharp) { const C = fyCopy(P), hit = fyMove(C, q, d); if (P.ad && C.pl[q] < FYEND) fyMove(C, q, P.ad); return fyWorth(C, i, sharp) + (hit ? 4 : 0) + (fyOwn(C, i).every(v => C.pl[v] === FYEND) ? 500 : 0); }
+function fyTry(P, i, q, d, sharp) { const C = fyCopy(P), hit = fyMove(C, q, d); if (P.ad && C.pl[q] < FYEND) fyMove(C, q, P.ad); return fyWorth(C, i, sharp) + (hit ? 4 : 0) + (fyWon(C, i) ? 500 : 0); }
 function fyBest(P, lv, n) {   // 现在出发的话走哪架最好
   const i = P.c, a = fyCan(P, i, n).map(q => [q, fyTry(P, i, q, n, lv > 1) + (lv === 1 ? Math.random() * 3 : 0) + (n >= FYMORE && !P.xt ? 6 : 0)]); return a.sort((x, y) => y[1] - x[1])[0] || null;
 }

@@ -259,7 +259,7 @@ function coopHit() {
 }
 function coopResolve(r) {
   const s = C.strike, P = seats()[0]; C.strike = null; C.faceT = .9; const up = r[1] === 'up' || r[1] === 'crit', lv = r[2];
-  if (up) { const big = lv >= 7 || r[1] === 'crit'; C.face = 'happy'; Sfx.play(big ? 'perfect' : 'good'); spark(P.x, P.y, big ? 34 : 14, ELEMS[tierOf(lv)].c); pops.push({ s: r[1] === 'crit' ? '连升2级' : big ? '神锤！' : ['叮！', '当！', '铛！'][rnd(3)], t: 0, big, fill: big ? '#ffe04a' : '#fff' }); Gallery.set({ items: [{ id: `${C.id}-${s.id}`, t: s.ty, lv, at: Date.now() }] }); }
+  if (up) { const big = lv >= 7 || r[1] === 'crit'; C.face = 'happy'; Sfx.play(big ? 'perfect' : 'good'); hitFx(P.x, P.y, big, ELEMS[tierOf(lv)].c); pops.push({ s: r[1] === 'crit' ? '连升2级' : big ? '神锤！' : ['叮！', '当！', '铛！'][rnd(3)], t: 0, big, fill: big ? '#ffe04a' : '#fff' }); Gallery.set({ items: [{ id: `${C.id}-${s.id}`, t: s.ty, lv, at: Date.now() }] }); }
   else if (r[1] === 'down') { C.face = 'hit'; Sfx.play('miss'); pops.push({ s: '退级！', t: 0, fill: '#9fd3ff', col: '#1b4fb0' }); }
   else if (r[1] === 'save') { Sfx.play('good'); pops.push({ s: '护住了！', t: 0, big: 1, fill: '#a9f0c4', col: '#157a49' }); }
   if (r[3] && up) pops.push({ s: '合击！', t: 0, big: 1, fill: '#ffb0e0', col: '#8a1860' });
@@ -285,7 +285,7 @@ function mateSeat(P, p, i, S) {
   const n = who$(p.id), it = S.items.find(q => q.by === p.id), res = S.res[p.id], m = C.m[p.id] ||= { seq: res?.[0] ?? 0, t: 9, cur: it, r: '' };
   if (res && res[0] !== m.seq) { m.seq = res[0]; if (res[1] !== 'no') { m.t = 0; m.r = res[1]; m.duo = res[3]; m.hit = false; } } const live = m.t < 1.1; if (live) { m.t += dt$; if (m.t >= HIT && !m.hit) { m.hit = true; spark(P.x, P.y - 12 * P.u, 6, '#ffb52e'); if (m.r === 'break' && m.cur) { const k = parts.length; shards(P.x, P.y, m.cur.t, m.cur.lv); for (const q of parts.slice(k)) { q.s *= .6 * P.u; q.x = P.x + (q.x - P.x) * .5; q.vx *= .55; q.vy *= .6; } } } }
   const pre = m.t < HIT, cur = pre ? m.cur : it; if (!pre) m.cur = it && { t: it.t, lv: it.lv, el: it.el }; const up = m.r === 'up' || m.r === 'crit';
-  station(P, n.ch, { id: p.id, i: i + 1, crown: S.mvp === p.id, cur, ham: live ? swingAt(m.t) : -.9, heat: live && !pre ? .7 * (1.1 - m.t) : 0, face: pre ? 'angry' : live ? up ? 'happy' : m.r === 'break' ? 'ko' : 'hit' : S.boost?.by === p.id ? 'happy' : 'ok' });
+  station(P, n.ch, { id: p.id, mallet: malletOf(p.id), i: i + 1, crown: S.mvp === p.id, cur, ham: live ? swingAt(m.t) : -.9, heat: live && !pre ? .7 * (1.1 - m.t) : 0, face: pre ? 'angry' : live ? up ? 'happy' : m.r === 'break' ? 'ko' : 'hit' : S.boost?.by === p.id ? 'happy' : 'ok' });
   const z = Math.max(13, 17 * P.u / .7), y = P.y - 98 * P.u; if (!C.say[p.id]) { text(c, n.nm + (mates().length < 2 && S.role[p.id] ? ' ' + ROLES[S.role[p.id] - 1][0] : ''), P.x - 40 * P.u, y, Math.min(16, z), '#fff'); if (cur) text(c, '+' + cur.lv, P.x - 40 * P.u, y - 21, 22, tierOf(cur.lv) ? ELEMS[tierOf(cur.lv)].c : '#ffd23f'); }
   if (live && !pre) burst(c, P.x + 26 * P.u, P.y - 74 * P.u, 30 * Math.min(1, (m.t - HIT) * 8, (1.1 - m.t) * 8) * Math.max(.75, P.u), m.duo && up ? '合击' : { up: '叮！', crit: '神锤', down: '退级', break: '碎了', save: '护住' }[m.r] || '叮！', up ? '#ffe04a' : '#ff8d7a', -.12); bubble(P, p.id);
 }

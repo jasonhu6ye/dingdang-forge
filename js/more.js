@@ -118,4 +118,4 @@ setInterval(() => {
   if (free && booted > 2) { const s = Me.season(); if (s) brag([s]); if (!load('tut', '') && !Profile.v.tut && !Profile.v.hits && !Profile.v.games) tutStart(); }
   if (!ECO && !ecoAsk && booted > 8 && slow > 36) { ecoAsk = '1'; save('ecoask', '1'); toast('画面有点卡？点问号，打开省电模式'); }
 }, 1000);
-const moreDraw = () => { tutDraw(); rankDraw(); wheelDraw(); pkDraw(); momDraw(); };
+const moreDraw = () => { tutDraw(); rankDraw(); wheelDraw(); pkDraw(); skinLive(); momDraw(); };

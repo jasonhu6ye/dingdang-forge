@@ -51,6 +51,7 @@ const MODES = [
   { n: '乱炉赛', d: '炉子每12秒换一种脾气', b: 10, s: 120, storm: 1, bg: 9, h: '炉子每12秒换一种脾气：旺火成功率高，冷炉成功率低，护炉不会碎，脆炉一失败就碎，爆火和猛火容易连升2级。看准时机敲重要的那件。' },
   { n: '三十锤', d: '每人只有30锤，一锤都别浪费', b: 6, s: 120, lim: 30, bg: 9, h: '每人6个胚子，一共只能敲30锤，时间够用。30锤敲完自动交最高的一件，等级最高的赢。' },
   { n: '红蓝战', d: '分两队，全队等级加起来比', b: 8, s: 120, team: 1, bg: 8, h: '分成红蓝两队，人数单数时补一个电脑。每人交一件，全队加起来高的赢。看看两队差多少，再决定稳一点还是冲一把。' },
+  { n: '口袋组队局', d: '两人一队，队友之间不会撞', b: 1, s: 120, cap: 4, who: '4人', h: '两两一队，规则和快速局一样，口袋道具也有。队友的飞机撞不到你，和队友停在一起，对手也撞不动。自己的飞机都到家了，就接着帮队友走。一队四架全部到家就赢。' }
 ];
 const capOf = md => MODES[md]?.cap || (MODES[md]?.coop ? 4 : 6), capM = M => M?.rk ? RANK_N : capOf(M?.md);   // 各模式最多几个人
 // 百炼塔：单人闯关，每层在限定胚子和时间内敲出目标等级；每逢5的倍数是失败必碎的险关
@@ -96,7 +97,7 @@ const nick = () => clean($('nick').value) || '无名铁匠';
 
 /* ---------- 界面切换 ---------- */
 function show(s) {
-  screen = s; document.body.dataset.s = s; for (const x of ['menu', 'wait', 'forge', 'duel', 'coop', 'bomb', 'party', 'den', 'find', 'fly', 'ludo', 'fun', 'toy', 'paint', 'easel']) $(x).hidden = x !== s; if (s !== 'den') $('dRule').hidden = true; if (s !== 'den' && s !== 'fun') $('fMap').hidden = true; if (s !== 'fun') $('uRule').hidden = true; if (s !== 'fly') $('yRule').hidden = true; if (s !== 'paint') $('hhRule').hidden = $('hhAlb').hidden = true;
+  screen = s; document.body.dataset.s = s; for (const x of ['menu', 'wait', 'forge', 'duel', 'coop', 'bomb', 'party', 'den', 'find', 'fly', 'ludo', 'fun', 'toy', 'paint', 'easel']) $(x).hidden = x !== s; if (s !== 'den') $('dRule').hidden = true; if (s !== 'den' && s !== 'fun' && s !== 'fly') $('fMap').hidden = true; if (s !== 'fun') $('uRule').hidden = true; if (s !== 'fly') $('yRule').hidden = true; if (s !== 'paint') $('hhRule').hidden = $('hhAlb').hidden = true;
   if (s === 'menu') { shelf(); home(); } else $('roomBox').hidden = $('rank').hidden = true;
   if (s === 'coop') requestAnimationFrame(goodsIcons); if (s === 'bomb') requestAnimationFrame(bombIcons);
   Sfx.setMode(s === 'forge' || s === 'bomb' || s === 'party' || s === 'find' || s === 'ludo' || s === 'toy' || s === 'easel' ? 'fight' : 'menu');
@@ -232,7 +233,7 @@ function resolveStrike() {
   if (s.r !== 'up' && F.guard) { F.guard = 0; s.r = 'save'; Sfx.play('good'); pops.push({ s: '护住了！', t: 0, big: 1, fill: '#a9f0c4', col: '#157a49' }); }
   else if (s.r === 'up') {
     const crit = it.lv < MAX - 1 && (F.jump || Math.random() < (eventNow()?.crit || mode().crit || CRIT)); F.jump = 0; it.lv += crit ? 2 : 1; Gallery.set({ items: [{ id: it.id, t: it.t, lv: it.lv, at: Date.now() }] }); const big = it.lv >= 7 && !mode().blind; Sfx.play(big ? 'perfect' : 'good'); F.face = 'happy';
-    spark(st.x, st.y, big ? 40 : 16, ELEMS[mode().blind ? 1 : tierOf(it.lv)].c); pops.push({ s: crit ? '连升2级' : big ? '神锤！' : ['叮！', '当！', '铛！'][rnd(3)], t: 0, big: big || crit, fill: big || crit ? '#ffe04a' : '#fff' }); if (big) ev = [1, it.lv, mode().hex && it.lv >= 8 ? victim(Net.me) : '']; if (mode().steal && F.cb % 3 === 0) { const v = victim(Net.me); if (v) { F.stl = (F.stl || 0) + 1; it.lv = Math.min(MAX, it.lv + 1); ev = [1, it.lv, v]; pops.push({ s: '偷到1级！', t: 0, big: 1, fill: '#d9b8ff', col: '#5a2f9e' }); } }
+    hitFx(st.x, st.y, big, ELEMS[mode().blind ? 1 : tierOf(it.lv)].c); pops.push({ s: crit ? '连升2级' : big ? '神锤！' : ['叮！', '当！', '铛！'][rnd(3)], t: 0, big: big || crit, fill: big || crit ? '#ffe04a' : '#fff' }); if (big) ev = [1, it.lv, mode().hex && it.lv >= 8 ? victim(Net.me) : '']; if (mode().steal && F.cb % 3 === 0) { const v = victim(Net.me); if (v) { F.stl = (F.stl || 0) + 1; it.lv = Math.min(MAX, it.lv + 1); ev = [1, it.lv, v]; pops.push({ s: '偷到1级！', t: 0, big: 1, fill: '#d9b8ff', col: '#5a2f9e' }); } }
   } else if (s.r === 'down') { it.lv--; Sfx.play('miss'); F.face = 'hit'; pops.push({ s: '退级！', t: 0, fill: '#9fd3ff', col: '#1b4fb0' }); }
   else if (mode().soul || mode().del) { const lost = it.lv; Sfx.play('crack'); F.face = 'ko'; F.shake = .4; holdOn = false; shards(st.x, st.y, it.t, it.lv); it.lv = 0; pops.push({ s: '碎了，重来！', t: 0, big: 1, fill: '#ff8d7a', col: '#7a0f1c' }); if (lost >= 5) ev = [2, lost]; }
   else {
@@ -353,14 +354,14 @@ function drawDex(q, w, h, dex) {
 function drawMedal(k, m, ok) { icon(k, (q, w, h) => { const R = h / 2 - 4, E = ELEMS[m[3]]; q.translate(w / 2, h / 2); ell(q, ok ? E.d : '#cbbfc4', 4, 0, 0, R, R); ell(q, ok ? E.glow || '#fff' : '#e6dcdf', 0, 0, 0, R - 6, R - 6); q.save(); if (!ok) q.globalAlpha = .28; q.rotate(-.7); q.scale(R / 62, R / 62); q.translate(-38, 0); drawWeapon(q, m[2], ok ? m[3] : 0); q.restore(); }); }
 let duelNews = [], bragQ = [], bragOn = false;
 function brag(a) { bragQ.push(...a); if (!bragOn && bragQ.length) { bragOn = true; (function go() { const s = bragQ.shift(); if (!s) { bragOn = false; return; } toast(s); setTimeout(go, 2300); })(); } }
-const hammer = () => { const i = clamp(+load('hammer', 0) | 0, 0, 4); return Me.level().n >= HAMMERS[i][0] ? i : 0; };
+const hammer = () => Profile.v.lk[6] ? 100 + Profile.v.lk[6] : hamLv(), malletOf = id => id === Net.me ? hammer() : lookOf(id)[6] ? 100 + lookOf(id)[6] : 0, hamLv = () => { const i = clamp(+load('hammer', 0) | 0, 0, 4); return Me.level().n >= HAMMERS[i][0] ? i : 0; };
 function home() {   // 档案、任务、成就、图鉴
   setText('towerT', `第${Math.min(FLOORS, Profile.v.tower + 1)}层`); typeof menuUI === 'function' && menuUI();
   const p = Profile.v, L = Me.level(), dq = Me.day(), el = (t, s) => { const e = document.createElement(t); if (s != null) e.textContent = s; return e; };
   setText('lvN', String(L.n)); setText('lvT', L.title); setText('lvX', `经验 ${L.now} / ${L.need}`); $('lvB').style.width = L.now / L.need * 100 + '%';
   $('stats').replaceChildren(...[['胜场', p.wins], ['总局数', p.games], ['胜率', p.games ? Math.round(p.wins / p.games * 100) + '%' : '0%'], ['总锤数', p.hits], ['敲碎', p.broke], ['最高', '+' + p.best]].map(([n, v]) => { const d = el('div'), b = el('b', v); d.append(b, n); return d; }));
   $('quests').replaceChildren(...QUESTS.map(([n, g], i) => { const v = Math.min(dq[i], g), d = el('div'), b = el('div'), f = el('i'); d.className = 'q' + (v >= g ? ' ok' : ''); b.className = 'bar'; f.style.width = v / g * 100 + '%'; b.append(f); d.append(el('span', n), el('span', v >= g ? '已完成' : `${v}/${g}`), b); return d; }));
-  const hs = []; $('hams').replaceChildren(...HAMMERS.map((h, i) => { const b = el('button'), k = el('canvas'), ok = L.n >= h[0]; b.className = hammer() === i ? 'on' : ''; b.disabled = !ok; hs.push([k, i, ok]); b.append(k, el('span', ok ? h[1] : `${h[0]}级解锁`)); b.onclick = () => { save('hammer', i); Sfx.play('good'); home(); }; return b; }));
+  const hs = []; $('hams').replaceChildren(...HAMMERS.map((h, i) => { const b = el('button'), k = el('canvas'), ok = L.n >= h[0]; b.className = hammer() === i ? 'on' : ''; b.disabled = !ok; hs.push([k, i, ok]); b.append(k, el('span', ok ? h[1] : `${h[0]}级解锁`)); b.onclick = () => { save('hammer', i); if (Profile.v.lk[6]) setLook({ lk: Profile.v.lk.map((v, j) => j === 6 ? 0 : v) }); Sfx.play('good'); home(); }; return b; }));
   const cs = []; $('medals').replaceChildren(...MEDALS.map(m => { const v = m[4](p), ok = v >= m[5], d = el('div'), k = el('canvas'); d.className = ok ? '' : 'no'; cs.push([k, m, ok]); d.append(k, el('span', m[0]), el('small', ok ? '已达成' : m[1])); return d; }));
   setText('dexN', `${p.dex.reduce((a, v) => a + [1, 2, 3, 4, 5].filter(i => v >> i & 1).length, 0)}/30`);
   requestAnimationFrame(() => {
@@ -371,7 +372,7 @@ function home() {   // 档案、任务、成就、图鉴
   });
 }
 Gallery.onChange = () => { if (screen === 'menu') { shelf(); home(); } };
-Profile.onChange = () => { nickSync(); if (screen === 'menu') home(); };
+Profile.onChange = () => { if (typeof nickSync !== 'function') return; nickSync(); if (screen === 'menu') home(); };
 function weaponIcon(k, w, h, t, lv, dead) {
   const s = Math.min(w / 100, h / 62); k.translate(w * .5, h * .5); k.rotate(-.5); k.scale(s * .8, s * .8); k.translate(-38, 0); if (dead) k.globalAlpha = .35; drawWeapon(k, t, tierOf(lv));
 }
@@ -393,9 +394,9 @@ function dom() {
   const M = Net.M; if (!M || screen === 'menu') return;
   if (screen === 'wait') {
     rankWait(M); modeTabs(M); [...$('modes').children].forEach((b, i) => { b.className = i === (M.md | 0) ? 'on' : ''; b.disabled = !Net.host; b.setAttribute('aria-pressed', i === (M.md | 0)); }); setText('mdD', `${mode().n}：${mode().d}`);
-    const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; $('frInv').hidden = !window.DD_CLOUD || !Cloud.token; if (!$('frInv').hidden && waitCode !== Net.code) { waitCode = Net.code; Pals.poll(); } waitPals(); const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co || M.cup?.r > 0 && M.cup.r < CUP_N; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : mode().cup ? '开始锦标赛' : M.cup ? '开始这一场' : isDen(M.md) ? '开始翻货' : isFly(M.md) ? '开始下棋' : isFun(M.md) ? '开始比赛' : isHh(M.md) ? '开始画画' : '开始锻造'); $('wait').classList.toggle('dnw', isDen(M.md)); $('wait').classList.toggle('w2', isFly(M.md) || isFun(M.md) || isHh(M.md)); $('ncBtn').hidden = !isHh(M.md) && !isFly(M.md) && (!isDen(M.md) || M.md > 18 && M.md !== 29); $('ncBtn').disabled = !Net.host; setText('ncBtn', isHh(M.md) ? `自己加词：${(M.cw || []).length}个` : isFly(M.md) ? `地图：${FYMAP[clamp(M.mp | 0, 0, 2)][0]}，共${FYMAP[clamp(M.mp | 0, 0, 2)][1]}格` : M.nc ? '捣乱牌：关，纯比眼力' : '捣乱牌：开');
+    const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; $('frInv').hidden = !window.DD_CLOUD || !Cloud.token; if (!$('frInv').hidden && waitCode !== Net.code) { waitCode = Net.code; Pals.poll(); } waitPals(); const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co || M.cup?.r > 0 && M.cup.r < CUP_N; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : mode().cup ? '开始锦标赛' : M.cup ? '开始这一场' : isDen(M.md) ? '开始翻货' : isFly(M.md) ? '开始下棋' : isFun(M.md) ? '开始比赛' : isHh(M.md) ? '开始画画' : '开始锻造'); $('wait').classList.toggle('dnw', isDen(M.md)); $('wait').classList.toggle('w2', isFly(M.md) || isFun(M.md) || isHh(M.md)); $('ncBtn').hidden = !isHh(M.md) && !isFly(M.md) && (!isDen(M.md) || M.md > 18 && M.md !== 29); $('ncBtn').disabled = !Net.host; fyTeamBtn(M); setText('ncBtn', isHh(M.md) ? `自己加词：${(M.cw || []).length}个` : isFly(M.md) ? `地图：${FYMAP[clamp(M.mp | 0, 0, 2)][0]}，共${FYMAP[clamp(M.mp | 0, 0, 2)][1]}格` : M.nc ? '捣乱牌：关，纯比眼力' : '捣乱牌：开');
     setText('botN', `电脑对手 ${roster(M).filter(isBot).length} 个`); $('start').disabled = n < 2 && !co && !isDen(M.md) && !isFly(M.md) && !isFun(M.md) && !isHh(M.md); $('bm').disabled = !M.bn; $('bp').disabled = n >= capOf(M.md);
-    setText('waitNote', Net.host && co ? (n < 2 ? '一个人也能开，朋友可以随时进来帮忙' : `${n} 位合伙人就位`) : Net.host && (isDen(M.md) || isFly(M.md) || isFun(M.md) || isHh(M.md)) ? `${n}人就位，${mode().who}，人不够由电脑补` : Net.host ? (n < 2 ? '等朋友进来，或者加个电脑对手' : `${n} 人就位，随时可以开锤`) : '等房主开始');
+    setText('waitNote', Net.host && co ? (n < 2 ? '一个人也能开，朋友可以随时进来帮忙' : `${n} 位合伙人就位`) : Net.host && (isDen(M.md) || isFly(M.md) || isFun(M.md) || isHh(M.md)) ? M.md === 43 && people().length < 3 ? people().length > 1 ? '你们俩一队，对面是两个电脑' : '一个人也能开，队友和对手由电脑补' : `${n}人就位，${mode().who}，人不够由电脑补` : Net.host ? (n < 2 ? '等朋友进来，或者加个电脑对手' : `${n} 人就位，随时可以开锤`) : '等房主开始');
   }
   if (screen === 'forge') {
     const l = Math.max(0, Math.ceil((phaseEnd - Date.now()) / 1000)); setText('mdNow', mode().n); setText('clock', `${l / 60 | 0}:${String(l % 60).padStart(2, '0')}`); $('clock').className = l <= 15 ? 'hot' : '';
@@ -415,9 +416,9 @@ function stagePos(id = 'stage') { const r = $(id).getBoundingClientRect(), u = c
 function spark(x, y, n, col) { if (ECO) n >>= 1; for (let i = 0; i < n; i++) { const a = -Math.random() * Math.PI, v = 120 + Math.random() * 380; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, l: .4 + Math.random() * .5, c: i % 3 ? col : '#fff6c0', r: 3 + Math.random() * 5 }); } }
 function shards(x, y, t, lv) { const E = ELEMS[tierOf(lv)]; for (let i = 0; i < 16; i++) { const a = -Math.random() * Math.PI, v = 150 + Math.random() * 330; parts.push({ x: x + (i - 8) * 8, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, l: 1.1, c: i % 2 ? E.c : E.d, k: i % 4, a: i, s: .8 + Math.random() * .7 }); } }
 function fx(dt) {
-  for (let i = parts.length; i--;) {
+  for (let i = parts.length; i--;) {   // hf 是装扮里的敲击特效
     const p = parts[i]; p.t += dt; if (p.t > p.l) { parts.splice(i, 1); continue; } p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; const q = 1 - p.t / p.l;
-    if (p.k != null) { c.save(); c.translate(p.x, p.y); c.rotate(p.a + p.t * 9); c.scale(p.s, p.s); c.globalAlpha = Math.min(1, q * 3); poly(c, p.c, 3.5, SHARDS[p.k]); c.restore(); }
+    if (p.hf) { hfDraw(c, p, q); continue; } if (p.k != null) { c.save(); c.translate(p.x, p.y); c.rotate(p.a + p.t * 9); c.scale(p.s, p.s); c.globalAlpha = Math.min(1, q * 3); poly(c, p.c, 3.5, SHARDS[p.k]); c.restore(); }
     else { c.lineCap = 'round'; for (const [w, s] of [[p.r * q + 4, INK], [p.r * q, p.c]]) { c.lineWidth = w; c.strokeStyle = s; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); c.stroke(); } }
   }
 }
@@ -440,7 +441,7 @@ function drawMenu() {
 }
 function mate(id, x, y, s) { const k = lookOf(id)[3]; if (!k) return; c.save(); c.translate(x, y); c.scale(s, s); drawPet(c, k - 1, T); c.restore(); }   // 跟在脚边的宠物
 function drawWait(dt) {
-  const dn = isDen(Net.M?.md); fw = isFly(Net.M?.md); isHh(Net.M?.md) ? hhBg() : fw ? fyDenim() : isFun(Net.M?.md) ? toyBg(Net.M.md - 23) : dn ? shelves('#17404a', '#0c2830', 14) : sunburst('#1fa99a', '#35bfae', VW / 2, VH * .3); if (!Net.M) return;   // 并桌的一瞬间还没有新房间
+  const dn = isDen(Net.M?.md); fw = isFly(Net.M?.md); isHh(Net.M?.md) ? hhBg() : fw ? fyDenim() : isFun(Net.M?.md) ? toyBg(Net.M.md - 23) : dn ? shelves('#17404a', '#0c2830', 14) : Net.auth && roomDraw(solo ? Net.me : Net.auth) ? 0 : sunburst('#1fa99a', '#35bfae', VW / 2, VH * .3); if (!Net.M) return;   // 并桌的一瞬间还没有新房间
   const r = $('wait').querySelector('.gap').getBoundingClientRect(), y0 = r.bottom - 28, y = y0, ids = roster(Net.M), cap = capM(Net.M), rows = cap > 6 && VW < 700 ? 2 : 1, per = Math.ceil(cap / rows), w = Math.min(VW - (cap > 4 ? 30 : 12), cap > 6 ? 960 : cap > 4 ? 780 : 560) / per, s = rows > 1 ? clamp(Math.min(w / 88, (r.height - 92) / 256), .3, 1.2) : clamp(Math.min(w / (cap > 4 ? 96 : 88), r.height / (cap > 4 ? 184 : 170)), .5, 1.5), hw = isHh(Net.M?.md);
   hw ? ground(y - 8, '#fff6dd', '#a87538') : fw ? ground(y - 8, '#fbf3df', '#274668') : dn ? ground(y - 8, '#d9a066', '#0c2830') : ground(y - 8, '#8fe0c8', '#0f6a66');
   text(c, Net.M?.rk ? '排位赛' : hw ? '画室集合！' : fw ? '准备起飞！' : isFun(Net.M?.md) ? '谁来比一比？' : dn ? '翻货集合！' : solo ? '单人练习' : '铁匠集合！', VW / 2, r.top + 16, 36, '#ffd23f', { rot: -.04 });
@@ -454,6 +455,7 @@ function drawWait(dt) {
 }
 let decor = null;   // 合伙开店的店铺装修，其他模式为空
 function workshop() {
+  if (!decor && screen === 'forge' && roomDraw(Net.me)) return;
   c.fillStyle = decor?.w || '#54305a'; c.fillRect(0, 0, VW, VH); c.strokeStyle = decor?.l || '#432449'; c.lineWidth = 4;
   for (let y = 0, r = 0; y < VH; y += 38, r++) { c.beginPath(); c.moveTo(0, y); c.lineTo(VW, y); for (let x = r % 2 * 45; x < VW + 90; x += 90) { c.moveTo(x, y); c.lineTo(x, y + 38); } c.stroke(); }
 }
@@ -513,7 +515,7 @@ const duelLen = () => 2 + Math.max(0, ...(Net.M?.res || []).map(r => r.lv)) * st
 const PAN = ['#ff8a2b', '#2f86e0', '#8a5cff', '#1fa99a', '#e0508a', '#7a9a2b'];
 function duelRow(r, i, o) {   // 人多时的窄版：头像、名字、武器、等级排一行
   const { y, h, my, L, cnt, t, at, out, over, W, win } = o, X = v => L > 0 ? v * VW : VW - v * VW, s = clamp(h / 128, .4, .9), sh = !out && t > 2 && !over ? Math.sin(T * 60) * 2.5 : 0, wx = X(.62), nx = X(.35);
-  c.save(); c.translate(X(.13), y + h - 8); c.scale(s, s); drawHero(c, r.ch, { ht: lookOf(r.id)[2], t: T + i, ang: L > 0 ? 0 : Math.PI, face: out ? 'ko' : over && W ? 'happy' : 'angry' }); c.restore();
+  c.save(); c.translate(X(.13), y + h - 8); c.scale(s, s); const wp = over && W ? winPose(c, lookOf(r.id)[8], t - end) : 0; drawHero(c, r.ch, { ht: lookOf(r.id)[2], t: T + i, ang: L > 0 || wp ? 0 : Math.PI, face: out ? 'ko' : over && W ? 'happy' : 'angry' }); c.restore();
   if (r.lv >= 0 && !(out && t > at)) { const n = clamp(cnt, 0, r.lv), tr = tierOf(big$() ? Math.round(n / Math.max(1, r.lv) * r.top) : n); c.save(); c.translate(wx + sh, my); c.scale(L * s * 1.2, s * 1.2); c.rotate(-.3); c.translate(-36, 0); drawWeapon(c, r.t, tr); c.restore(); }
   if (r.lv >= 0 && !W && out && !r.pop) { r.pop = 1; shards(wx, my, r.t, r.top); Sfx.play('crack'); }
   text(c, t > 2 ? r.lv < 0 ? '全碎' : fmt$(clamp(cnt, 0, r.lv)) : '?', X(.86), my, 34, out ? '#d8d0da' : '#fff', { max: VW * .24 }); text(c, r.nm, nx, my - 11, 17, r.id === Net.me ? '#ffd23f' : '#fff', { max: VW * .26 });
@@ -532,7 +534,7 @@ function drawDuel(dt) {
     if (!out) rays(c, wx, my, VW, 12, 'rgba(255,255,255,.2)', T * .3); dots(c, 0, y - sk, VW, h * .4, 'rgba(255,255,255,.22)', 14);
     if (h < 118) { duelRow(r, i, { y, h, my, L, cnt, t, at, out, over, W, win }); c.restore(); c.restore(); return; }
     const s = Math.min(clamp(h / 150, .7, 2.1) * (VW < 420 ? .92 : 1), VW / 280), sh = !out && t > 2 && !over ? Math.sin(T * 60) * 2.5 : 0;
-    c.save(); c.translate(cx, Math.min(my + 58 * s, y + h - 36)); c.scale(s, s); drawHero(c, r.ch, { ht: lookOf(r.id)[2], t: T + i, ang: L > 0 ? 0 : Math.PI, face: out ? 'ko' : over && W ? 'happy' : 'angry' }); c.restore();
+    c.save(); c.translate(cx, Math.min(my + 58 * s, y + h - 36)); c.scale(s, s); const wp = over && W ? winPose(c, lookOf(r.id)[8], t - end) : 0; drawHero(c, r.ch, { ht: lookOf(r.id)[2], t: T + i, ang: L > 0 || wp ? 0 : Math.PI, face: out ? 'ko' : over && W ? 'happy' : 'angry' }); c.restore();
     if (r.lv >= 0 && !(out && t > at)) { const lvN = clamp(cnt, 0, r.lv), tr = tierOf(big$() ? Math.round(lvN / Math.max(1, r.lv) * r.top) : lvN), E = ELEMS[tr]; c.save(); c.translate(wx + sh, my - 8 * s); if (E.glow) glow(0, 0, 90 * s, E.glow + 'bb'); c.scale(L * s * 1.15, s * 1.15); c.rotate(-.3); c.translate(-36, 0); drawWeapon(c, r.t, tr); c.restore(); }
     if (r.lv >= 0 && r.rk !== 1 && out && !r.pop) { r.pop = 1; shards(wx, my, r.t, r.top); Sfx.play('crack'); }
     if (t > 2) text(c, r.lv < 0 ? '全碎' : fmt$(clamp(cnt, 0, r.lv)), wx + L * 52 * s, my + 34 * s, 46 * s, out ? '#d8d0da' : '#fff', { max: 130 * s });
@@ -586,7 +588,7 @@ for (const e of ['pointerup', 'pointercancel', 'touchend', 'mouseup', 'blur']) a
 $('again').onclick = () => { if (!Net.host) return; if (Net.M.cup) Net.M = cupStep(Net.M); if (Net.M.tw) return startTower(Net.M.tw + (Net.M.res[0].rk === 1 ? 1 : 0)); Net.M = { ...Net.M, id: Net.M.id + 1, ph: 'wait', res: null, pl: [] }; bots = {}; onM(Net.M); };
 $('bye').onclick = leave;
 $('qBtn').onclick = () => $('help').hidden = false; $('hOk').onclick = () => $('help').hidden = true;
-$('modes').replaceChildren(...MODES.map((m, i) => { const b = document.createElement('button'); b.textContent = m.n; b.dataset.g = m.hide ? 9 : i > 32 ? 0 : i > 28 ? 3 : i > 24 ? 6 : i > 22 ? 5 : i > 20 ? 4 : i > 14 ? 3 : m.coop ? 2 : m.cup || i >= 7 && i < 12 ? 1 : 0; b.onclick = () => { if (!Net.host || Net.M?.ph !== 'wait') return; if (m.fest && !festOpen()) return toast('节日赛周末和节日才开'); if (people().length > capOf(i)) return toast(`${m.n}最多${capOf(i)}个人`); Net.M = { ...Net.M, md: i, cup: null, bn: Math.min(Net.M.bn, capOf(i) - 1) }; save('mode', i); Sfx.play('tap'); dom(); push(); }; return b; }));
+$('modes').replaceChildren(...MODES.map((m, i) => { const b = document.createElement('button'); b.textContent = m.n; b.dataset.g = m.hide ? 9 : i === 43 ? 4 : i > 32 ? 0 : i > 28 ? 3 : i > 24 ? 6 : i > 22 ? 5 : i > 20 ? 4 : i > 14 ? 3 : m.coop ? 2 : m.cup || i >= 7 && i < 12 ? 1 : 0; b.onclick = () => { if (!Net.host || Net.M?.ph !== 'wait') return; if (m.fest && !festOpen()) return toast('节日赛周末和节日才开'); if (people().length > capOf(i)) return toast(`${m.n}最多${capOf(i)}个人`); Net.M = { ...Net.M, md: i, cup: null, bn: Math.min(Net.M.bn, capOf(i) - 1) }; save('mode', i); Sfx.play('tap'); dom(); push(); }; return b; }));
 const lines = a => a.map(([n, d]) => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = n + '：'; p.append(b, d); return p; });
 $('mdList').replaceChildren(...lines(MODES.filter(m => !m.coop && !m.hide).map(m => [m.n, m.h]))); $('ruOk').onclick = () => $('rule').hidden = true; $('prList').replaceChildren(...lines(PROPS));
 $('tower').onclick = () => startTower(Math.min(FLOORS, Profile.v.tower + 1));

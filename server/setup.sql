@@ -563,9 +563,72 @@ begin
   select jsonb_build_object('at', a.at, 'data', a.d) into r from forge.arts a where a.uid = me; return coalesce(r, '{"at":0,"data":[]}');
 end $$;
 
+-- ---------- 公会对抗赛 ----------
+-- 每周一换对手，打开过对抗赛的公会互相配对，等级最接近的优先。分由网页上报，每人每天最多60。
+create table if not exists forge.gwar (
+  wk int not null, gid bigint not null references forge.guilds(id) on delete cascade, foe bigint references forge.guilds(id) on delete set null,
+  pt int not null default 0, made timestamptz not null default now(), primary key (wk, gid)
+);
+create table if not exists forge.gwarm (
+  wk int not null, uid bigint not null references forge.users(id) on delete cascade, gid bigint not null references forge.guilds(id) on delete cascade,
+  pt int not null default 0, day date not null default current_date, today int not null default 0, paid boolean not null default false, primary key (wk, uid)
+);
+alter table forge.gwar enable row level security;
+alter table forge.gwarm enable row level security;
+create or replace function public.dd_gwar(p_token text, p_act text, p_n int) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me bigint := forge.who(p_token); g forge.guilds; w int := forge.week(); a forge.gwar; l forge.gwar; m forge.gwarm; f bigint; k int; v int; fp int; pay int := 0; can int := 0;
+begin
+  if me is null then return '{"err":"auth"}'; end if;
+  select x.* into g from forge.guilds x join forge.members y on y.gid = x.id where y.uid = me; if g.id is null then return '{"err":"none"}'; end if;
+  insert into forge.gwar(wk, gid) values (w, g.id) on conflict do nothing;
+  select * into a from forge.gwar where wk = w and gid = g.id for update;
+  if a.foe is null then
+    select x.gid into f from forge.gwar x join forge.guilds y on y.id = x.gid where x.wk = w and x.gid <> g.id and x.foe is null order by abs(y.exp - g.exp), x.made limit 1 for update of x skip locked;
+    if f is not null then update forge.gwar set foe = g.id where wk = w and gid = f; update forge.gwar set foe = f where wk = w and gid = g.id returning * into a; end if;
+  end if;
+  if p_act = 'add' and p_n > 0 then
+    insert into forge.gwarm(wk, uid, gid) values (w, me, g.id) on conflict do nothing; select * into m from forge.gwarm where wk = w and uid = me for update;
+    k := least(p_n, 60, 60 - case when m.day = current_date then m.today else 0 end);
+    if k > 0 then
+      update forge.gwarm set pt = case when gid = g.id then pt else 0 end + k, gid = g.id, today = case when day = current_date then today else 0 end + k, day = current_date where wk = w and uid = me;
+      update forge.gwar set pt = pt + k where wk = w and gid = g.id returning * into a;
+    end if;
+  end if;
+  select * into l from forge.gwar where wk = w - 1 and gid = g.id;
+  if l.gid is not null then
+    select pt into fp from forge.gwar where wk = w - 1 and gid = l.foe;
+    v := case when l.foe is null then 80 when l.pt > coalesce(fp, 0) then 150 when l.pt = coalesce(fp, 0) then 100 else 50 end;
+    select * into m from forge.gwarm where wk = w - 1 and uid = me and gid = g.id for update;
+    if p_act = 'claim' then
+      if m.uid is null or m.pt < 1 then return '{"err":"wait"}'; end if; if m.paid then return '{"err":"done"}'; end if;
+      update forge.gwarm set paid = true where wk = w - 1 and uid = me; pay := v;
+    elsif m.uid is not null and m.pt > 0 and not m.paid then can := v; end if;
+  elsif p_act = 'claim' then return '{"err":"wait"}'; end if;
+  return jsonb_build_object('pay', pay, 'pt', a.pt, 'me', coalesce((select pt from forge.gwarm where wk = w and uid = me and gid = g.id), 0),
+    'foe', (select jsonb_build_object('n', y.name, 'pt', x.pt) from forge.gwar x join forge.guilds y on y.id = x.gid where x.wk = w and x.gid = a.foe),
+    'top', (select coalesce(jsonb_agg(jsonb_build_object('n', t.name, 'pt', t.pt) order by t.pt desc), '[]') from (select u.name, x.pt from forge.gwarm x join forge.users u on u.id = x.uid where x.wk = w and x.gid = g.id and x.pt > 0 order by x.pt desc limit 3) t),
+    'last', case when l.gid is null then null else jsonb_build_object('pt', l.pt, 'fpt', coalesce(fp, 0), 'foe', (select name from forge.guilds where id = l.foe), 'can', can) end);
+end $$;
+
+-- ---------- 各模式的全服胜率和时长 ----------
+-- 每行 [模式编号, 赢没赢, 打了几秒, 是不是单人]，只存总数，不存是谁打的
+create table if not exists forge.mstat (md int not null, bot boolean not null, games bigint not null default 0, wins bigint not null default 0, secs bigint not null default 0, primary key (md, bot));
+alter table forge.mstat enable row level security;
+create or replace function public.dd_mstat(p_token text, p_rows jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  if forge.who(p_token) is null then return '{"err":"auth"}'; end if;
+  if jsonb_typeof(p_rows) = 'array' and jsonb_array_length(p_rows) between 1 and 30 then
+    insert into forge.mstat as t (md, bot, games, wins, secs)
+      select q.m, q.b, count(*), sum(q.w), sum(q.s) from (select (e ->> 0)::int m, (e ->> 3) = '1' b, case when e ->> 1 = '1' then 1 else 0 end w, least(3600, (e ->> 2)::int) s
+        from jsonb_array_elements(p_rows) e where jsonb_typeof(e) = 'array' and e ->> 0 ~ '^\d{1,2}$' and e ->> 2 ~ '^\d{1,5}$') q where q.m < 60 group by q.m, q.b order by q.m, q.b
+      on conflict (md, bot) do update set games = t.games + excluded.games, wins = t.wins + excluded.wins, secs = t.secs + excluded.secs;
+  end if;
+  return jsonb_build_object('list', (select coalesce(jsonb_agg(jsonb_build_object('m', t.md, 'g', t.g, 'w', t.w, 's', t.s)), '[]') from (select md, sum(games) g, sum(wins) w, sum(secs) s from forge.mstat group by md) t));
+end $$;
+
 revoke all on all functions in schema forge from public;
-revoke all on function public.dd_register(text, text), public.dd_art(text, bigint, jsonb), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_eyes(text, text, int), public.dd_guild(text, text, text, int) from public;
+revoke all on function public.dd_register(text, text), public.dd_gwar(text, text, int), public.dd_mstat(text, jsonb), public.dd_art(text, bigint, jsonb), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_eyes(text, text, int), public.dd_guild(text, text, text, int) from public;
 grant usage on schema public to anon;
-grant execute on function public.dd_register(text, text), public.dd_art(text, bigint, jsonb), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_eyes(text, text, int), public.dd_guild(text, text, text, int) to anon;
+grant execute on function public.dd_register(text, text), public.dd_gwar(text, text, int), public.dd_mstat(text, jsonb), public.dd_art(text, bigint, jsonb), public.dd_mom(text, text, text, bigint, text, jsonb), public.dd_mom_pic(text, bigint, int), public.dd_cover_set(text, jsonb, int), public.dd_cover_get(text, text), public.dd_cover_vid(text, text, text), public.dd_vid_ok(text, text), public.dd_login(text, text), public.dd_load(text), public.dd_save(text, int, jsonb), public.dd_logout(text), public.dd_delete(text, text), public.dd_friends(text, text, boolean), public.dd_friend(text, text, text, text), public.dd_face_set(text, text), public.dd_face_get(text, text), public.dd_rename(text, text), public.dd_code_new(text, text), public.dd_recover(text, text, text), public.dd_note(text, text, text, text), public.dd_board(text, int), public.dd_eyes(text, text, int), public.dd_guild(text, text, text, int) to anon;
 notify pgrst, 'reload schema';
-select '好了，账号、好友、留言板、公会、恢复码、朋友圈、主页封面和画册都装好了' as 结果;
+select '好了，账号、好友、留言板、公会、恢复码、朋友圈、主页封面、画册和公会对抗赛都装好了' as 结果;

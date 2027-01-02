@@ -50,7 +50,7 @@ const lvOf = p => 1 + Math.floor(Math.sqrt((p.hits + p.games * 10 + p.wins * 30 
 const RANKS = [['段位', p => rpNow(p), v => `${segOf(v).n} ${v}分`], ['等级', p => lvOf(p), v => v + '级'], ['最高强化', p => p.best, v => '+' + v], ['开店天数', p => p.shop, v => v + '天'], ['百炼塔', p => p.tower, v => v + '层'], ['胜场', p => p.wins, v => v + '局'], ['获赞', p => p.likes, v => v + '个']];
 function palsUI() {
   if ($('frd').hidden) return; const d = Pals.d, box = $('frList'), top = box.scrollTop; const gd = Pals.tab === 3; setText('frT', gd ? '公会' : '好友'); $('frTabs').hidden = gd; [...$('frTabs').children].forEach((b, i) => { if (i === 3) b.hidden = true; b.className = i === Pals.tab ? 'on' : ''; }); $('frAdd').hidden = Pals.tab > 0; $('frSort').replaceChildren(...(Pals.tab === 1 ? RANKS.map((x, i) => btn(x[0], i === Pals.sort ? 'on' : '', () => { Pals.sort = i; palsUI(); })) : []));
-  if (Pals.tab === 3) return guildUI(box);
+  if (Pals.tab === 3) return guildUI(box); if (Pals.tab === 4 && Cloud.token) return duoUI(box);
   if (!d?.list) return box.replaceChildren(tag('p', '正在读取…')); const draw = [], face = (name, f, ring) => { const k = document.createElement('canvas'); draw.push(() => drawFace(k, f, name, ring)); return k; };
   const pals = d.list.map(f => ({ ...f, name: String(f.name).slice(0, 12), p: Profile.tidy(f.p || {}), g: Gallery.tidy(f.g || {}) })), out = [];
   if (Pals.tab === 2) {
