@@ -47,6 +47,7 @@ const Profile = new Store('profile', o => ({
   yb: num(o.yb), yd: [num(o.yd?.[0], 99999), num(o.yd?.[1], 99)],   // 飞行棋：累计撞回几架；[哪天, 打了几局]
   xs: Array.from({ length: 50 }, (_, i) => num(o.xs?.[i], 3)), ks: Array.from({ length: 30 }, (_, i) => num(o.ks?.[i], 3)), xb: num(o.xb, 999999), xd: [num(o.xd?.[0], 99999), num(o.xd?.[1], 99)],   // 消消乐、翻牌子每关星数，消消乐比赛最高分，[哪天, 比了几局]
   wg: num(o.wg), wa: num(o.wa), wf: num(o.wf), wb: num(o.wb, 9999), wd: [num(o.wd?.[0], 99999), num(o.wd?.[1], 99)], pn: num(o.pn, 4), po: num(o.po, 31),   // 你画我猜：累计猜中、全员猜中的画、5秒内猜中、单人最高分、[哪天, 领了几次]、拿着的画笔、换到的画笔
+  fv: [...new Set((Array.isArray(o.fv) ? o.fv : []).slice(0, 9).map(x => num(x, 59)))], fvAt: num(o.fvAt, 1e15), mt: Array.from({ length: 60 }, (_, i) => num(o.mt?.[i])), nb: Array.from({ length: 10 }, (_, i) => num(o.nb?.[i], 9999)), nc: Array.from({ length: 10 }, (_, i) => num(o.nc?.[i], 7)),   // 收藏的模式；各模式一共打了几秒；十种新模式单局最好、领过的奖励
   gn: String(o.gn ?? '').replace(/[\p{C}<>]/gu, '').slice(0, 8), gl: num(o.gl, 99), gt: num(o.gt, 1e15)   // 公会名、到过的公会等级
 }), (a, b) => {
   const r = {}; for (const k of ['hits', 'broke', 'games', 'wins', 'best', 'quests', 'tower', 'shop', 'orders', 'big', 'thief', 'giftIn', 'giftUse', 'gave', 'pals', 'beat', 'likes', 'bonus', 'cups', 'tut', 'rh', 'sn', 'gl', 'ze', 'zt', 'zc', 'zp', 'yb', 'xb', 'wg', 'wa', 'wf', 'wb']) r[k] = Math.max(a[k], b[k]);
@@ -56,11 +57,13 @@ const Profile = new Store('profile', o => ({
   r.xs = a.xs.map((v, i) => Math.max(v, b.xs[i])); r.ks = a.ks.map((v, i) => Math.max(v, b.ks[i])); r.xd = a.xd[0] === b.xd[0] ? [a.xd[0], Math.max(a.xd[1], b.xd[1])] : a.xd[0] > b.xd[0] ? a.xd : b.xd;
   r.zs = a.zs.map((v, i) => Math.max(v, b.zs[i])); r.zk = a.zk.map((v, i) => Math.max(v, b.zk[i])); r.zq = a.zq.map((v, i) => Math.max(v, b.zq[i])); r.zb = a.zb.map((v, i) => v | b.zb[i]); r.zd = a.zd[0] === b.zd[0] ? a.zd[1] && b.zd[1] ? [a.zd[0], Math.min(a.zd[1], b.zd[1])] : a.zd[1] ? a.zd : b.zd : a.zd[0] > b.zd[0] ? a.zd : b.zd; r.zr = a.zr[0] === b.zr[0] ? [a.zr[0], Math.max(a.zr[1], b.zr[1])] : a.zr[0] > b.zr[0] ? a.zr : b.zr;
   r.yd = a.yd[0] === b.yd[0] ? [a.yd[0], Math.max(a.yd[1], b.yd[1])] : a.yd[0] > b.yd[0] ? a.yd : b.yd; r.fs = a.fs | b.fs; r.sb = a.sb | b.sb; r.tr = a.tr.map((v, i) => Math.max(v, b.tr[i])); r.ad = Math.max(a.ad, b.ad); { const x = a.ad > b.ad ? a : b; r.aq = a.ad === b.ad ? a.aq.map((v, i) => Math.max(v, b.aq[i])) : x.aq; r.ac = a.ad === b.ad ? a.ac | b.ac : x.ac; } r.sd = Math.max(a.sd, b.sd); r.ss = a.sd === b.sd ? Math.max(a.ss, b.ss) : (a.sd > b.sd ? a : b).ss; r.wk = Math.max(a.wk, b.wk); r.wq = a.wk === b.wk ? a.wq.map((v, i) => Math.max(v, b.wq[i])) : (a.wk > b.wk ? a : b).wq;
+  { const x = b.fvAt >= a.fvAt ? b : a; r.fv = x.fv; r.fvAt = x.fvAt; } r.mt = a.mt.map((v, i) => Math.max(v, b.mt[i])); r.nb = a.nb.map((v, i) => Math.max(v, b.nb[i])); r.nc = a.nc.map((v, i) => v | b.nc[i]);
   const q = b.rt >= a.rt ? b : a; r.sea = q.sea; r.rp = q.rp; r.rt = q.rt; r.rg = q.rg; r.rw = q.rw; r.rs = q.rs; const hi = b.rb > a.rb ? b : a; r.rb = hi.rb; r.rbs = hi.rbs; r.fk = Math.max(a.fk, b.fk); r.fq = a.fk === b.fk ? Math.max(a.fq, b.fq) : (a.fk > b.fk ? a : b).fq; const g = b.gt >= a.gt ? b : a; r.gn = g.gn; r.gt = g.gt; return r;
 });
 // 店铺进度：最后一次打烊时的店，时间新的为准；关门后存空的
 const Shop = new Store('shop', o => ({ at: num(o.at, 1e15), s: typeof o.s === 'string' && o.s.length < 9000 ? o.s : o.day > 1 ? JSON.stringify(o) : '' }), (a, b) => b.at > a.at || (b.at === a.at && b.s > a.s) ? b : a);
 const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const NBG = [12, 40, 5, 45, 50, 10, 12, 13, 10, 10];   // 十种新对战模式的挑战目标
 const QUESTS = [['敲满30锤', 30], ['敲出一件+7', 1], ['赢下一局', 1]];
 const TITLES = [[30, '锻神'], [22, '锻造宗师'], [15, '锻造大师'], [10, '锻造师'], [6, '熟练铁匠'], [3, '小铁匠'], [1, '打铁学徒']];
 const MEDALS = [ // 名字, 条件说明, 兵器, 品阶, 进度, 目标
@@ -76,7 +79,9 @@ const MEDALS = [ // 名字, 条件说明, 兵器, 品阶, 进度, 目标
   ['初来翻货', '累计找对50件', 5, 1, p => p.zt, 50], ['火眼金睛', '累计找对1000件', 4, 4, p => p.zt, 1000], ['手到擒来', '连着找对20件', 3, 3, p => p.zc, 20], ['稳如泰山', '50单一次没点错', 1, 3, p => p.zp, 50],
   ['无尽高手', '无尽翻过30单', 2, 5, p => p.ze, 30], ['仓库管家', '闯关拿到60星', 0, 4, p => p.zs.reduce((a, v) => a + v, 0), 60], ['翻个底朝天', '闯关拿到180星', 4, 6, p => p.zs.reduce((a, v) => a + v, 0), 180], ['货堆之王', '翻货对战赢20局', 1, 5, p => [15, 16, 17, 18, 29, 30, 31].reduce((a, i) => a + p.md[i][1], 0), 20],
   ['首飞', '打完1局飞行棋', 3, 1, p => p.md[21][0] + p.md[22][0], 1], ['撞机王', '累计撞回50架飞机', 5, 4, p => p.yb, 50], ['机长', '飞行棋赢10局', 4, 4, p => p.md[21][1] + p.md[22][1], 10],
-  ['人人都懂', '画一幅全员猜中的画', 2, 4, p => p.wa, 1], ['秒懂', '5秒内猜中一次', 3, 4, p => p.wf, 1], ['读画高手', '累计猜中100次', 0, 5, p => p.wg, 100]
+  ['人人都懂', '画一幅全员猜中的画', 2, 4, p => p.wa, 1], ['秒懂', '5秒内猜中一次', 3, 4, p => p.wf, 1], ['读画高手', '累计猜中100次', 0, 5, p => p.wg, 100],
+  // 下面十枚对应33到42号模式，nb 是每种模式单局最好成绩
+  ['独苗成材', '独苗赛交出+12', 0, 5, p => p.nb[0], NBG[0]], ['铁打擂主', '擂主赛一局占40秒', 1, 4, p => p.nb[1], NBG[1]], ['妙手空空', '偷级赛一局偷5级', 2, 3, p => p.nb[2], NBG[2]], ['全家福气', '全家福总和到45', 3, 4, p => p.nb[3], NBG[3]], ['赶工能手', '赶工赛一局得50分', 4, 4, p => p.nb[4], NBG[4]], ['心里有数', '蒙眼赛交出+10', 5, 5, p => p.nb[5], NBG[5]], ['转运大师', '大挪移交出+12', 0, 5, p => p.nb[6], NBG[6]], ['看火高手', '乱炉赛交出+13', 1, 5, p => p.nb[7], NBG[7]], ['锤锤到位', '三十锤交出+10', 2, 5, p => p.nb[8], NBG[8]], ['红蓝主力', '红蓝战赢，自己交+10', 3, 5, p => p.nb[9], NBG[9]]
 ];
 function weekGo(p, n, add) {   // 周任务进度，完成就发币
   const w = weekNo(), old = p.wk === w ? p.wq : WEEK.map(() => 0), news = []; n.wk = w; n.wq = old.map((v, i) => v + (add[i] || 0));
@@ -100,7 +105,7 @@ const Me = {
     const p = Profile.v, old = this.day(), dq = old.map((v, i) => v + q[i]), news = [], before = MEDALS.map(m => m[4](p) >= m[5]);
     const done = QUESTS.filter((x, i) => old[i] < x[1] && dq[i] >= x[1]); const n = { ...p, day: today(), dq, quests: p.quests + done.length, dex: [...p.dex] };
     for (const k in add) n[k] += add[k]; if (o.lv) { n.best = Math.max(n.best, o.lv); if (o.t < 6) n.dex[o.t] |= 1 << Math.min(5, tierOf(o.lv)); }
-    if (o.md != null) { const w = add.wins ? 1 : 0, rk = Net.M?.rk, at = rk ? RANK_MD : o.md; n.md = p.md.map((x, i) => i === at ? [x[0] + 1, x[1] + w] : x); n.log = [[at, w, Date.now(), o.r || [], ...(rk ? [o.md] : [])], ...p.log].slice(0, LOGN); metToday(); }
+    if (o.md != null) { const w = add.wins ? 1 : 0, rk = Net.M?.rk, at = rk ? RANK_MD : o.md; n.md = p.md.map((x, i) => i === at ? [x[0] + 1, x[1] + w] : x); const sec = matchT0 ? clamp(Math.round((Date.now() - matchT0) / 1000), 0, 3600) : 0, more = clamp(Math.floor(sec / 60) - 2, 0, 6) * 5; if (more) { n.bonus += more; news.push(`这局打得久，多送${more}装扮币`); } if (sec) n.mt = p.mt.map((v, i) => i === at ? v + sec : v); if (o.nb && at > 32 && at < 43) n.nb = p.nb.map((v, i) => i === at - 33 ? Math.max(v, o.nb) : v); n.log = [[at, w, Date.now(), o.r || [], ...(rk ? [o.md] : [])], ...p.log].slice(0, LOGN); metToday(); }
     news.push(...planGo(p, n, add, o));
     if (o.shop) n.shop = Math.max(n.shop, o.shop);
     if (o.tower) n.tower = Math.max(n.tower, o.tower);

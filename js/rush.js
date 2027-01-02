@@ -32,6 +32,7 @@ function rushBot(b, dt, id, left) {   // 返回1就不走原来那套
   if (m.all) { if (left < 4) return 0; const t = Math.min(7, b.goal), o = b.items.filter(x => x < t); if (!o.length) { put({ sub: [b.pub.w, botBest(b), Math.max(0, ...b.items)] }); return 1; } const i = b.items.indexOf(Math.max(...o)), x = roll(b.items[i], 0, b); b.n++; if (x === 'up') b.items[i]++; else if (x === 'down') b.items[i]--; else b.items.splice(i, 1); put(b.items.length ? {} : { sub: [b.pub.w, -1, 0] }); return 1; }
   return 0;
 }
+const nbOf = (m, me) => m.md < 33 ? 0 : m.md === 35 ? F?.stl || 0 : m.md === 42 && me.rk !== 1 ? 0 : Math.max(0, me.lv);   // 挑战看的单局成绩
 function rushRes(res) {   // 红蓝战：两队等级加起来比
   if (!mode().team) return; const s = [0, 1].map(t => res.reduce((a, r, i) => a + (teamOf(i) === t ? Math.max(0, r.lv) : 0), 0)); res.forEach((r, i) => { r.rk = s[teamOf(i)] >= s[1 - teamOf(i)] ? 1 : 2; });
 }

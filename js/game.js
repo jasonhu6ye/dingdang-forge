@@ -49,7 +49,7 @@ const MODES = [
   { n: '蒙眼赛', d: '看不见等级，全靠自己记', b: 6, s: 90, blind: 1, bg: 8, h: '6个胚子的等级都盖着，对手的也看不见。只告诉你敲中了、退级了还是碎了，自己记住每件大概到几级，再挑一件提交。敲中时偶尔会连升2级，也会告诉你。' },
   { n: '大挪移', d: '每25秒，最好的一件传给下家', b: 6, s: 120, swap: 1, bg: 9, h: '每过25秒，每个人手上最强的一件传给下一位，同时收到上一位的。快到换的时候，先想想敲高了会便宜谁。最后一次换完以后，敲到的都是自己的。提早提交就不用换。' },
   { n: '乱炉赛', d: '炉子每12秒换一种脾气', b: 10, s: 120, storm: 1, bg: 9, h: '炉子每12秒换一种脾气：旺火成功率高，冷炉成功率低，护炉不会碎，脆炉一失败就碎，爆火和猛火容易连升2级。看准时机敲重要的那件。' },
-  { n: '三十锤', d: '每人只有30锤，一锤都别浪费', b: 6, s: 180, lim: 30, bg: 9, h: '每人6个胚子，一共只能敲30锤，时间很宽。30锤敲完自动交最高的一件，等级最高的赢。' },
+  { n: '三十锤', d: '每人只有30锤，一锤都别浪费', b: 6, s: 120, lim: 30, bg: 9, h: '每人6个胚子，一共只能敲30锤，时间够用。30锤敲完自动交最高的一件，等级最高的赢。' },
   { n: '红蓝战', d: '分两队，全队等级加起来比', b: 8, s: 120, team: 1, bg: 8, h: '分成红蓝两队，人数单数时补一个电脑。每人交一件，全队加起来高的赢。看看两队差多少，再决定稳一点还是冲一把。' },
 ];
 const capOf = md => MODES[md]?.cap || (MODES[md]?.coop ? 4 : 6), capM = M => M?.rk ? RANK_N : capOf(M?.md);   // 各模式最多几个人
@@ -192,12 +192,12 @@ function onM(m) {   // 收到（或自己产生）新的对局状态
   Net.M = m;
   const k = m.id + m.ph, isNew = k !== key;
   if (m.ph === 'forge') { const e = Date.now() + clamp(+m.left || 0, 0, 300) * 1000; if (isNew || Math.abs(e - phaseEnd) > 1500) phaseEnd = e; }
-  if (!isNew) { if (m.ph === 'coop') coopDom(); if (m.ph === 'bomb') bombDom(); if (m.ph === 'party') partyDom(); if (m.ph === 'find') findDom(); if (m.ph === 'ludo') flyDom(); if (m.ph === 'toy') toyDom(); if (m.ph === 'easel') hhDom(); return; } key = k; $('help').hidden = $('rule').hidden = true;
+  if (!isNew) { if (m.ph === 'coop') coopDom(); if (m.ph === 'bomb') bombDom(); if (m.ph === 'party') partyDom(); if (m.ph === 'find') findDom(); if (m.ph === 'ludo') flyDom(); if (m.ph === 'toy') toyDom(); if (m.ph === 'easel') hhDom(); return; } key = k; if (m.ph !== 'wait' && m.ph !== 'duel') { matchT0 = Date.now(); pkSeen(m); } $('help').hidden = $('rule').hidden = true;
   if (m.ph === 'wait') { F = SH = C = null; show('wait'); cupEnd(m); }
   else if (m.ph === 'coop') enterCoop();
   else if (m.ph === 'bomb') enterBomb(); else if (m.ph === 'party') enterParty(); else if (m.ph === 'find') enterFind(); else if (m.ph === 'ludo') enterFly(); else if (m.ph === 'toy') enterToy(); else if (m.ph === 'easel') enterEasel();
   else if (m.ph === 'forge') { F = m.pl.includes(Net.me) ? newForge(m.id) : null; parts.length = pops.length = 0; for (const x in seenEv) delete seenEv[x]; show('forge'); buildTray(); if (F) { pops.push({ s: '开锤！', t: 0, big: 1, fill: '#ffe04a' }); Sfx.play('go'); toast(m.tw ? `${mode().n}：敲出+${mode().goal}就过关` : `${mode().n}：${mode().d}`); } }
-  else { duelT0 = T; duelSfx = 0; parts.length = pops.length = 0; $('endBox').hidden = true; show('duel'); Sfx.play('go'); const me = m.res.find(r => r.id === Net.me); if (me) { const w = me.rk === 1 ? 1 : 0; duelNews = m.tw ? Me.record({}, [0, 0, 0], { tower: w ? m.tw : 0 }) : Me.record({ games: 1, wins: w }, [0, 0, w], { md: m.md, bots: m.pl.filter(isBot).length, r: [...m.res].sort((a, b) => a.rk - b.rk).map(x => [x.nm, x.lv, x.rk, x.id === Net.me ? 1 : 0]) }); } else duelNews = []; }
+  else { duelT0 = T; duelSfx = 0; parts.length = pops.length = 0; $('endBox').hidden = true; show('duel'); Sfx.play('go'); const me = m.res.find(r => r.id === Net.me); if (me) { const w = me.rk === 1 ? 1 : 0; duelNews = m.tw ? Me.record({}, [0, 0, 0], { tower: w ? m.tw : 0 }) : Me.record({ games: 1, wins: w }, [0, 0, w], { md: m.md, nb: nbOf(m, me), bots: m.pl.filter(isBot).length, r: [...m.res].sort((a, b) => a.rk - b.rk).map(x => [x.nm, x.lv, x.rk, x.id === Net.me ? 1 : 0]) }); } else duelNews = []; }
   push();
 }
 const gone = id => { if (isBot(id) || id === Net.me) return false; const q = Net.players.get(id); return !q || Date.now() - q.seen > 20000; };
@@ -232,7 +232,7 @@ function resolveStrike() {
   if (s.r !== 'up' && F.guard) { F.guard = 0; s.r = 'save'; Sfx.play('good'); pops.push({ s: '护住了！', t: 0, big: 1, fill: '#a9f0c4', col: '#157a49' }); }
   else if (s.r === 'up') {
     const crit = it.lv < MAX - 1 && (F.jump || Math.random() < (eventNow()?.crit || mode().crit || CRIT)); F.jump = 0; it.lv += crit ? 2 : 1; Gallery.set({ items: [{ id: it.id, t: it.t, lv: it.lv, at: Date.now() }] }); const big = it.lv >= 7 && !mode().blind; Sfx.play(big ? 'perfect' : 'good'); F.face = 'happy';
-    spark(st.x, st.y, big ? 40 : 16, ELEMS[mode().blind ? 1 : tierOf(it.lv)].c); pops.push({ s: crit ? '连升2级' : big ? '神锤！' : ['叮！', '当！', '铛！'][rnd(3)], t: 0, big: big || crit, fill: big || crit ? '#ffe04a' : '#fff' }); if (big) ev = [1, it.lv, mode().hex && it.lv >= 8 ? victim(Net.me) : '']; if (mode().steal && F.cb % 3 === 0) { const v = victim(Net.me); if (v) { it.lv = Math.min(MAX, it.lv + 1); ev = [1, it.lv, v]; pops.push({ s: '偷到1级！', t: 0, big: 1, fill: '#d9b8ff', col: '#5a2f9e' }); } }
+    spark(st.x, st.y, big ? 40 : 16, ELEMS[mode().blind ? 1 : tierOf(it.lv)].c); pops.push({ s: crit ? '连升2级' : big ? '神锤！' : ['叮！', '当！', '铛！'][rnd(3)], t: 0, big: big || crit, fill: big || crit ? '#ffe04a' : '#fff' }); if (big) ev = [1, it.lv, mode().hex && it.lv >= 8 ? victim(Net.me) : '']; if (mode().steal && F.cb % 3 === 0) { const v = victim(Net.me); if (v) { F.stl = (F.stl || 0) + 1; it.lv = Math.min(MAX, it.lv + 1); ev = [1, it.lv, v]; pops.push({ s: '偷到1级！', t: 0, big: 1, fill: '#d9b8ff', col: '#5a2f9e' }); } }
   } else if (s.r === 'down') { it.lv--; Sfx.play('miss'); F.face = 'hit'; pops.push({ s: '退级！', t: 0, fill: '#9fd3ff', col: '#1b4fb0' }); }
   else if (mode().soul || mode().del) { const lost = it.lv; Sfx.play('crack'); F.face = 'ko'; F.shake = .4; holdOn = false; shards(st.x, st.y, it.t, it.lv); it.lv = 0; pops.push({ s: '碎了，重来！', t: 0, big: 1, fill: '#ff8d7a', col: '#7a0f1c' }); if (lost >= 5) ev = [2, lost]; }
   else {
@@ -274,7 +274,7 @@ function submit(auto) {
 }
 /* 电脑：敲到目标等级就收手 */
 function newBot() {
-  const m = mode(), k = Net.M.id; return { items: Array(m.b).fill(0), goal: m.goal || (m.bg || 8) + rnd(3), wait: 1.5 + Math.random() * 2, cb: 0, rg: 0, n: 0, ev: 0, em: 0, guard: 1, ball: Math.random() < .6 ? m.s * (.25 + Math.random() * .5) : -9, pub: { k, best: 0, left: m.b, sub: null, ev: [0], em: [0], w: rnd(6) } };
+  const m = mode(), k = Net.M.id; return { items: Array(m.b).fill(0), goal: m.goal || (m.bg || 8) + [0, 1, 1, 2, 3][rnd(5)], wait: 1.5 + Math.random() * 2, cb: 0, rg: 0, n: 0, ev: 0, em: 0, guard: 1, ball: Math.random() < .6 ? m.s * (.25 + Math.random() * .5) : -9, pub: { k, best: 0, left: m.b, sub: null, ev: [0], em: [0], w: rnd(6) } };
 }
 const botBest = b => !b.items.length ? -1 : mode().sum ? top3(b.items.map(lv => ({ lv }))) : mode().all ? b.items.reduce((x, y) => x + y, 0) : Math.max(...b.items);
 function botTick(b, dt, id) {
@@ -283,7 +283,7 @@ function botTick(b, dt, id) {
   if (b.ball > left) { b.ball = -9; const v = victim(id); if (v) { b.pub = { ...b.pub, ev: [++b.ev, 3, 0, v] }; return; } }
   // 三件套：先补最高三件里没到目标的；其他模式：一直敲最高的那件
   const best = sum ? tops.find(v => v < b.goal) ?? b.goal : tops[0] ?? -1, i = b.items.indexOf(best);
-  if (i < 0 || best >= b.goal || (!sum && !mode().goal && b.items.length <= 1 && best >= 5) || left < 4) { b.pub = { ...b.pub, sub: [b.pub.w, botBest(b), tops[0] || 0] }; return; }
+  if (i < 0 || best >= b.goal || (!sum && !mode().goal && !mode().soul && b.items.length <= 1 && best >= 5) || left < 4) { b.pub = { ...b.pub, sub: [b.pub.w, botBest(b), tops[0] || 0] }; return; }
   const x = roll(best, 0, b); b.n++; if (x === 'up') { b.cb++; b.rg = 0; } else { b.cb = 0; if (x === 'break') b.rg++; } let ev = b.pub.ev, em = b.pub.em;
   if (x === 'up') { const lv = b.items[i] = Math.min(MAX, best + (Math.random() < (eventNow()?.crit || mode().crit || CRIT) ? 2 : 1)); if (lv >= 7) { ev = [++b.ev, 1, lv, mode().hex && lv >= 8 ? victim(id) : '']; if (lv >= 8) em = [++b.em, rnd(2)]; } if (mode().steal && b.cb % 3 === 0) { const v = victim(id); if (v) { b.items[i] = Math.min(MAX, lv + 1); ev = [++b.ev, 1, lv + 1, v]; } } if (mode().blind) ev = b.pub.ev; }
   else if (best >= 5 && b.guard) b.guard = 0; else if (x === 'break' && mode().soul) b.items[i] = 0; else if (x === 'down') b.items[i]--;
@@ -315,7 +315,7 @@ setInterval(() => {
   }
   dom();
 }, 200);
-let doneAt = 0;
+let doneAt = 0, matchT0 = 0;   // matchT0：这一局几点开始，算时长用
 function feed() {   // 对手的大新闻
   for (const id of Net.M.pl) {
     const e = stat(id)?.ev; if (!e || e[0] === (seenEv[id] || 0)) continue; seenEv[id] = e[0]; const n = id === Net.me ? '你' : info(id).nm, v = Net.M.pl.includes(e[3]) && e[3] !== id ? e[3] : '';
@@ -392,7 +392,7 @@ function tray() {
 function dom() {
   const M = Net.M; if (!M || screen === 'menu') return;
   if (screen === 'wait') {
-    rankWait(M); modeTabs(M); [...$('modes').children].forEach((b, i) => { b.className = i === (M.md | 0) ? 'on' : ''; b.disabled = !Net.host; b.setAttribute('aria-pressed', i === (M.md | 0)); }); setText('mdD', mode().d);
+    rankWait(M); modeTabs(M); [...$('modes').children].forEach((b, i) => { b.className = i === (M.md | 0) ? 'on' : ''; b.disabled = !Net.host; b.setAttribute('aria-pressed', i === (M.md | 0)); }); setText('mdD', `${mode().n}：${mode().d}`);
     const n = roster(M).length; setText('code', Net.code); $('codeBox').hidden = $('inv').hidden = solo; $('frInv').hidden = !window.DD_CLOUD || !Cloud.token; if (!$('frInv').hidden && waitCode !== Net.code) { waitCode = Net.code; Pals.poll(); } waitPals(); const co = mode().coop, sv = co && Net.host && savedShop(); $('botRow').hidden = !Net.host || co || M.cup?.r > 0 && M.cup.r < CUP_N; $('start').hidden = !Net.host; $('fresh').hidden = !sv; setText('start', sv ? `接着开第${sv.day}天` : co ? '开门营业' : mode().cup ? '开始锦标赛' : M.cup ? '开始这一场' : isDen(M.md) ? '开始翻货' : isFly(M.md) ? '开始下棋' : isFun(M.md) ? '开始比赛' : isHh(M.md) ? '开始画画' : '开始锻造'); $('wait').classList.toggle('dnw', isDen(M.md)); $('wait').classList.toggle('w2', isFly(M.md) || isFun(M.md) || isHh(M.md)); $('ncBtn').hidden = !isHh(M.md) && !isFly(M.md) && (!isDen(M.md) || M.md > 18 && M.md !== 29); $('ncBtn').disabled = !Net.host; setText('ncBtn', isHh(M.md) ? `自己加词：${(M.cw || []).length}个` : isFly(M.md) ? `地图：${FYMAP[clamp(M.mp | 0, 0, 2)][0]}，共${FYMAP[clamp(M.mp | 0, 0, 2)][1]}格` : M.nc ? '捣乱牌：关，纯比眼力' : '捣乱牌：开');
     setText('botN', `电脑对手 ${roster(M).filter(isBot).length} 个`); $('start').disabled = n < 2 && !co && !isDen(M.md) && !isFly(M.md) && !isFun(M.md) && !isHh(M.md); $('bm').disabled = !M.bn; $('bp').disabled = n >= capOf(M.md);
     setText('waitNote', Net.host && co ? (n < 2 ? '一个人也能开，朋友可以随时进来帮忙' : `${n} 位合伙人就位`) : Net.host && (isDen(M.md) || isFly(M.md) || isFun(M.md) || isHh(M.md)) ? `${n}人就位，${mode().who}，人不够由电脑补` : Net.host ? (n < 2 ? '等朋友进来，或者加个电脑对手' : `${n} 人就位，随时可以开锤`) : '等房主开始');
@@ -588,7 +588,7 @@ $('bye').onclick = leave;
 $('qBtn').onclick = () => $('help').hidden = false; $('hOk').onclick = () => $('help').hidden = true;
 $('modes').replaceChildren(...MODES.map((m, i) => { const b = document.createElement('button'); b.textContent = m.n; b.dataset.g = m.hide ? 9 : i > 32 ? 0 : i > 28 ? 3 : i > 24 ? 6 : i > 22 ? 5 : i > 20 ? 4 : i > 14 ? 3 : m.coop ? 2 : m.cup || i >= 7 && i < 12 ? 1 : 0; b.onclick = () => { if (!Net.host || Net.M?.ph !== 'wait') return; if (m.fest && !festOpen()) return toast('节日赛周末和节日才开'); if (people().length > capOf(i)) return toast(`${m.n}最多${capOf(i)}个人`); Net.M = { ...Net.M, md: i, cup: null, bn: Math.min(Net.M.bn, capOf(i) - 1) }; save('mode', i); Sfx.play('tap'); dom(); push(); }; return b; }));
 const lines = a => a.map(([n, d]) => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = n + '：'; p.append(b, d); return p; });
-$('mdList').replaceChildren(...lines(MODES.filter(m => !m.coop && !m.hide).map(m => [m.n, m.h]))); $('mdD').onclick = () => { setText('ruT', mode().n); setText('ruP', mode().h); $('rule').hidden = false; }; $('ruOk').onclick = () => $('rule').hidden = true; $('prList').replaceChildren(...lines(PROPS));
+$('mdList').replaceChildren(...lines(MODES.filter(m => !m.coop && !m.hide).map(m => [m.n, m.h]))); $('ruOk').onclick = () => $('rule').hidden = true; $('prList').replaceChildren(...lines(PROPS));
 $('tower').onclick = () => startTower(Math.min(FLOORS, Profile.v.tower + 1));
 $('sayBtn').onclick = () => { $('says').hidden = !$('says').hidden; };
 $('says').replaceChildren(...SAY.map((x, i) => { const b = document.createElement('button'); b.textContent = x; b.onclick = () => say(i); return b; }));

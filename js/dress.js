@@ -14,7 +14,7 @@ const MYPIC = 12, SKIN = [['#fff6e6', '#fffaf0', '#ffd23f'], ['#e2f7ea', '#f6fff
 const okPic = s => typeof s === 'string' && s.length < 9000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s) ? s : '';
 const tidyLook = a => [1, 2, 3, 4, 5, 6].map((c, i) => clamp(Math.floor(Number(a?.[i]) || 0), 0, DRESS[c][1].length - 1));
 // 装扮币不单独存：攒到的由战绩算出来，花掉的由兑换过的算出来，换设备也不会丢
-const coinGot = p => p.bonus + p.games * 15 + p.wins * 25 + p.quests * 20 + Math.floor(p.hits / 10) + p.tower * 20 + p.shop * 6 + p.orders * 2 + p.likes * 5 + MEDALS.filter((_, i) => hasBit(maskOf(p), i)).length * 30;
+const coinGot = p => p.bonus + p.games * 15 + p.wins * 25 + p.quests * 20 + Math.floor(p.hits / 10) + p.tower * 20 + p.shop * 6 + p.orders * 2 + p.likes * 5 + MEDALS.filter(m => m[4](p) >= m[5]).length * 30;
 const hhPaid = p => [0, 0, 150, 300, 300].reduce((a, v, i) => a + (p.po >> i & 1 ? v : 0), 0);   // 画笔花掉的，价钱和 board.js 的 HBPEN 一样
 const coins = p => Math.max(0, coinGot(p) - DRESS.reduce((s, [, L], c) => s + L.reduce((a, x, i) => a + (p.own[c] >> i & 1 ? x[1] : 0), 0), 0) - hhPaid(p));
 const owns = (p, c, i) => c === 0 && i === MYPIC ? !!p.pic : DRESS[c][1][i][3] ? !!DRESS[c][1][i][3](p) : !DRESS[c][1][i][1] || !!(p.own[c] >> i & 1);

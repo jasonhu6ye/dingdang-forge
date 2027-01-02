@@ -4,11 +4,11 @@ const ecoUI = () => setText('ecoBtn', ECO ? '省电模式：开' : '省电模式
 function setEco(v) { ECO = v; save('eco', v ? '1' : ''); ecoUI(); toast(v ? '省电模式开了，画面会简单一些' : '省电模式关了'); }
 $('ecoBtn').onclick = () => setEco(!ECO); ecoUI();
 /* ---------- 模式分类 ---------- */
-let mdTab = -1; const MDG = ['对战', '聚会', '合作', '翻货', '棋盘', '娱乐', '画画'];
+let mdTab = -1; const MDG = ['对战', '聚会', '合作', '翻货', '棋盘', '娱乐', '画画', '常用'];
 function modeTabs(M) {
-  const g = +$('modes').children[M.md | 0].dataset.g, cup = M.cup, run = cup && cup.r < CUP_N, n = people().length; if (!Net.host || mdTab < 0 || modeTabs.md !== M.md) mdTab = g; modeTabs.md = M.md;
-  $('mdTabs').hidden = run || !Net.host || !!DEN.from && isDen(M.md) || !!FLY.from && isFly(M.md) || !!FUN.from && isFun(M.md) || !!HUB.from && isHh(M.md); $('modes').hidden = run; [...$('mdTabs').children].forEach((b, i) => { b.className = i === mdTab ? 'on' : ''; b.setAttribute('aria-pressed', i === mdTab); });
-  const best = solo ? [0, 8, 15] : n > 2 ? [7, 9, 12, 15, 17, 25, 39] : [0, 6, 10, 15, 19, 25, 37]; [...$('modes').children].forEach((b, i) => { b.hidden = +b.dataset.g !== mdTab || MODES[i].fest && !festOpen() && M.md !== i; b.dataset.b = best.includes(i) ? '1' : i > 32 ? '2' : ''; }); { const q = $('modes'), b = q.children[M.md | 0], k = M.md + '|' + mdTab; if (modeTabs.k !== k && !b.hidden && b.offsetHeight) { modeTabs.k = k; if (q.scrollHeight > q.clientHeight + 4) q.scrollTop = b.offsetTop - q.offsetTop - q.clientHeight / 2; } } cupUI(M);
+  const g = +$('modes').children[M.md | 0].dataset.g, cup = M.cup, run = cup && cup.r < CUP_N, n = people().length; if (!Net.host) mdTab = g; else if (modeTabs.rm !== Net.code + solo) mdTab = pkHall(M) ? g : PKT; else if (modeTabs.md !== M.md && !pkUI.keep) mdTab = g; pkUI.keep = 0; modeTabs.md = M.md; modeTabs.rm = Net.code + solo;
+  $('mdTabs').hidden = run || !Net.host || pkHall(M); $('modes').hidden = run; [...$('mdTabs').children].forEach((b, i) => { b.className = i === mdTab ? 'on' : ''; b.setAttribute('aria-pressed', i === mdTab); });
+  const best = pkFit(n); [...$('modes').children].forEach((b, i) => { b.hidden = +b.dataset.g !== mdTab || MODES[i].fest && !festOpen() && M.md !== i; b.dataset.b = best.includes(i) ? '1' : i > 32 ? '2' : ''; }); { const q = $('modes'), b = q.children[M.md | 0], k = M.md + '|' + mdTab; if (modeTabs.k !== k && !b.hidden && b.offsetHeight) { modeTabs.k = k; if (q.scrollHeight > q.clientHeight + 4) q.scrollTop = b.offsetTop - q.offsetTop - q.clientHeight / 2; } } pkUI(M, mdTab); cupUI(M);
 }
 $('mdTabs').replaceChildren(...MDG.map((n, i) => btn(n, '', () => { mdTab = i; Sfx.play('tap'); dom(); })));
 /* ---------- 锦标赛 ---------- */
@@ -118,4 +118,4 @@ setInterval(() => {
   if (free && booted > 2) { const s = Me.season(); if (s) brag([s]); if (!load('tut', '') && !Profile.v.tut && !Profile.v.hits && !Profile.v.games) tutStart(); }
   if (!ECO && !ecoAsk && booted > 8 && slow > 36) { ecoAsk = '1'; save('ecoask', '1'); toast('画面有点卡？点问号，打开省电模式'); }
 }, 1000);
-const moreDraw = () => { tutDraw(); rankDraw(); wheelDraw(); momDraw(); };
+const moreDraw = () => { tutDraw(); rankDraw(); wheelDraw(); pkDraw(); momDraw(); };
